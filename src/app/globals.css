@@ -173,27 +173,6 @@ body {
   }
 }
 
-/* About Us — buzzing bee beside the honeycomb title */
-@keyframes about-bee-bob {
-  0%,
-  100% {
-    transform: translate(0, 0) rotate(-4deg);
-  }
-  50% {
-    transform: translate(3px, -5px) rotate(5deg);
-  }
-}
-
-.about-honey .about-bee {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: about-bee-bob 2.4s ease-in-out infinite;
-}
-
-.about-honey:hover .about-bee {
-  animation-duration: 1.2s;
-}
-
 .about-honey .about-nectar-glow {
   transition: opacity 0.28s ease;
 }
