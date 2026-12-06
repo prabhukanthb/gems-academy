@@ -1,6 +1,6 @@
 import { SiteShell } from "@/components/SiteShell";
 import { CrestBadge } from "@/components/CrestBadge";
-import { CtaPill } from "@/components/CtaPill";
+import { WaterDropCTA } from "@/components/WaterDropCTA";
 import { AboutHoneyCTA } from "@/components/AboutHoneyCTA";
 import { WelcomeHex } from "@/components/WelcomeHex";
 import { ui } from "@/lib/content";
@@ -18,7 +18,7 @@ export default function LandingPage() {
         </div>
 
         <div className="anim-enter-delay-2 relative z-10 w-full px-1">
-          <CtaPill href="/hub" en={ui.clickHint.en} te={ui.clickHint.te} />
+          <WaterDropCTA href="/hub" en={ui.clickHint.en} te={ui.clickHint.te} />
         </div>
 
         <div className="anim-enter-delay-3 relative z-10 w-full">

@@ -35,6 +35,10 @@ export const ui = {
     en: "Sample Course Content",
     te: "నమూనా కోర్సు విషయాలు",
   },
+  sampleLessons: {
+    en: "SAMPLE\nLESSONS",
+    te: "నమూనా పాఠాలు",
+  },
   ourTrack: { en: "OUR TRACK RECORD", te: "మా విజయ గాథ" },
   conceptCards: { en: "CONCEPT CARDS", te: "కాన్సెప్ట్ కార్డులు" },
   conceptVideos: { en: "CONCEPT VIDEOS", te: "కాన్సెప్ట్ వీడియోలు" },

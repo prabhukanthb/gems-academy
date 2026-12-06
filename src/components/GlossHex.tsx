@@ -15,7 +15,8 @@ export type GlossVariant =
   | "purple"
   | "maroon"
   | "pink"
-  | "gold";
+  | "gold"
+  | "white";
 
 const fills: Record<GlossVariant, { a: string; b: string; c: string }> = {
   blue: { a: "#4a9fe8", b: "#1560b0", c: "#0a3a78" },
@@ -26,6 +27,7 @@ const fills: Record<GlossVariant, { a: string; b: string; c: string }> = {
   maroon: { a: "#e05070", b: "#a01840", c: "#601028" },
   pink: { a: "#f070a0", b: "#d03068", c: "#901040" },
   gold: { a: "#ffe060", b: "#f0b020", c: "#b07808" },
+  white: { a: "#ffffff", b: "#f2f6fa", c: "#d8e2ec" },
 };
 
 const VIEW = HEX_VIEW;
@@ -103,12 +105,13 @@ export function GlossHex({
 }: Props) {
   const f = fills[variant];
   const uid = `gh-${variant}-${titleEn.replace(/\W+/g, "").slice(0, 12)}`;
+  const lightFace = variant === "white";
 
   return (
     <Link
       href={href}
       aria-label={ariaLabel ?? `${titleEn} ${titleTe}`}
-      className={`gloss-hex group relative inline-flex flex-col items-center justify-center text-center select-none transition-transform duration-300 hover:-translate-y-1 hover:scale-[1.04] active:translate-y-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f0b020] ${sizes[size]} ${className}`}
+      className={`gloss-hex group relative inline-flex flex-col items-center justify-center text-center select-none transition-transform duration-300 hover:-translate-y-1 hover:scale-[1.04] active:translate-y-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f0b020] ${lightFace ? "gloss-hex--light" : ""} ${sizes[size]} ${className}`}
       style={
         {
           "--hex-base-a": f.a,
@@ -199,12 +202,12 @@ export function GlossHex({
           </span>
         ) : null}
         <span
-          className={`hex-title font-display w-full whitespace-pre-line font-extrabold tracking-wide text-balance text-white hyphens-none transition-colors duration-300 ${enType[size]}`}
+          className={`hex-title font-display w-full whitespace-pre-line font-extrabold tracking-wide text-balance hyphens-none transition-colors duration-300 ${lightFace ? "text-[#0d355f]" : "text-white"} ${enType[size]}`}
         >
           {titleAccent && highlightAccent ? (
             <>
               {titleEn}{" "}
-              <span className="hex-accent text-[#ffe84a] transition-colors duration-300">
+              <span className={`hex-accent transition-colors duration-300 ${lightFace ? "text-[#1560b0]" : "text-[#ffe84a]"}`}>
                 {titleAccent}
               </span>
             </>
@@ -213,20 +216,20 @@ export function GlossHex({
           )}
         </span>
         <span
-          className={`hex-te font-telugu w-full whitespace-pre-line font-bold text-balance break-words text-[#fff6b0] transition-colors duration-300 ${teType[size]}`}
+          className={`hex-te font-telugu w-full whitespace-pre-line font-bold text-balance break-words transition-colors duration-300 ${lightFace ? "text-[#3a5a7a]" : "text-[#fff6b0]"} ${teType[size]}`}
         >
           {titleTe}
         </span>
         {detailEn ? (
           <span
-            className={`hex-detail mt-0.5 w-full text-balance break-words text-[0.42rem] font-semibold leading-[1.15] text-white/90 transition-colors duration-300 sm:text-[0.48rem]`}
+            className={`hex-detail mt-0.5 w-full text-balance break-words text-[0.42rem] font-semibold leading-[1.15] transition-colors duration-300 sm:text-[0.48rem] ${lightFace ? "text-[#1a4f8a]" : "text-white/90"}`}
           >
             {detailEn}
           </span>
         ) : null}
         {detailTe ? (
           <span
-            className={`hex-detail font-telugu w-full text-balance break-words text-[0.38rem] font-medium leading-[1.15] text-white/80 transition-colors duration-300 sm:text-[0.42rem]`}
+            className={`hex-detail font-telugu w-full text-balance break-words text-[0.38rem] font-medium leading-[1.15] transition-colors duration-300 sm:text-[0.42rem] ${lightFace ? "text-[#4a6a8a]" : "text-white/80"}`}
           >
             {detailTe}
           </span>

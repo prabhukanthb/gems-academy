@@ -26,8 +26,8 @@ export default async function LevelPage({ params }: Props) {
   const level = getLevel(id);
   if (!level) notFound();
 
-  const opening = topics.filter((t) => t.group === "opening");
-  const core = topics.filter((t) => t.group === "core");
+  // Struck-off sample list removed — keep only highlighted Handwriting.
+  const handwriting = topics.find((t) => t.highlight);
 
   return (
     <SiteShell wide>
@@ -46,69 +46,19 @@ export default async function LevelPage({ params }: Props) {
         </p>
       </div>
 
-      <div className="anim-enter-delay-1 mt-8">
-        <h2 className="font-display text-xl font-semibold text-[#0d355f]">
-          {ui.sampleContent.en}
-        </h2>
-        <p className="font-telugu text-sm text-[#3a5a7a]">
-          {ui.sampleContent.te}
-        </p>
-
-        <ul className="topic-list mt-4 space-y-2 font-display text-lg text-[#1a2a3a]">
-          {opening.map((topic) => (
-            <li key={topic.id} className="flex items-start gap-2">
-              <span className="mt-2 text-xs text-[#0d355f]" aria-hidden>
-                ◆
-              </span>
-              <Link
-                href={`/learning/${level.id}/${topic.id}`}
-                className="hover:underline"
-              >
-                <span>{topic.title.en}</span>
-                <span className="font-telugu ml-2 text-sm text-[#4a6a8a]">
-                  {topic.title.te}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-
-        <div className="my-5 h-1 rounded-full bg-[#b01e2e]/40" />
-
-        <ul className="topic-list space-y-2 font-display text-lg text-[#1a2a3a]">
-          {core.map((topic) => (
-            <li
-              key={topic.id}
-              className={`flex items-start gap-2 ${
-                topic.highlight ? "justify-center py-2" : ""
-              }`}
-            >
-              {!topic.highlight ? (
-                <span className="mt-2 text-xs text-[#0d355f]" aria-hidden>
-                  ◆
-                </span>
-              ) : null}
-              <Link
-                href={`/learning/${level.id}/${topic.id}`}
-                className={`hover:underline ${
-                  topic.highlight
-                    ? "font-brand text-2xl font-bold text-[#0d355f]"
-                    : ""
-                }`}
-              >
-                <span>{topic.title.en}</span>
-                <span
-                  className={`font-telugu ml-2 text-[#4a6a8a] ${
-                    topic.highlight ? "block text-center text-base" : "text-sm"
-                  }`}
-                >
-                  {topic.title.te}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
+      {handwriting ? (
+        <div className="anim-enter-delay-1 mt-8 text-center">
+          <Link
+            href={`/learning/${level.id}/${handwriting.id}`}
+            className="font-brand text-2xl font-bold text-[#0d355f] hover:underline"
+          >
+            <span>{handwriting.title.en}</span>
+            <span className="font-telugu mt-1 block text-base text-[#4a6a8a]">
+              {handwriting.title.te}
+            </span>
+          </Link>
+        </div>
+      ) : null}
 
       <div className="anim-enter-delay-2 mt-10">
         <HexHoneycomb perRow={4}>
@@ -136,15 +86,6 @@ export default async function LevelPage({ params }: Props) {
             size="sm"
             titleEn={"CONCEPT\nVIDEOS"}
             titleTe={ui.conceptVideos.te}
-            highlightAccent={false}
-            className="hex-cell-fill"
-          />
-          <GlossHex
-            href="/resources/testimonials"
-            variant="orange"
-            size="sm"
-            titleEn="TESTIMONIALS"
-            titleTe={ui.testimonials.te}
             highlightAccent={false}
             className="hex-cell-fill"
           />

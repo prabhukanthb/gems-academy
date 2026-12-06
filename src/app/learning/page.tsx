@@ -53,15 +53,6 @@ export default function LearningPage() {
             className="hex-cell-fill"
           />
           <GlossHex
-            href="/resources/testimonials"
-            variant="orange"
-            size="sm"
-            titleEn="TESTIMONIALS"
-            titleTe={ui.testimonials.te}
-            highlightAccent={false}
-            className="hex-cell-fill"
-          />
-          <GlossHex
             href="/resources/faqs"
             variant="purple"
             size="sm"

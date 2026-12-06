@@ -1,6 +1,6 @@
 import { GlossHex, type GlossVariant } from "@/components/GlossHex";
 import { HexHoneycomb } from "@/components/HexHoneycomb";
-import { levels, type LevelId } from "@/lib/content";
+import { levels, ui, type LevelId } from "@/lib/content";
 
 const variants: Record<LevelId, GlossVariant> = {
   toddler: "blue",
@@ -79,10 +79,15 @@ function LevelIcon({ id }: { id: LevelId }) {
   );
 }
 
-/** Same level content as the staircase — honeycomb shapes in a horizontal row. */
+/**
+ * Mobile-first 2-column honeycomb:
+ * Pre-Beginner | Beginner
+ * Elementary   | Standard
+ * Professional | Sample lessons (white)
+ */
 export function LevelStaircase() {
   return (
-    <HexHoneycomb perRow={5} className="level-path">
+    <HexHoneycomb perRow={2} className="level-path">
       {levels.map((level) => {
         const detail = shortDetail[level.id];
         return (
@@ -102,6 +107,16 @@ export function LevelStaircase() {
           />
         );
       })}
+      <GlossHex
+        href="/learning/sample-lessons"
+        variant="white"
+        size="sm"
+        titleEn={ui.sampleLessons.en}
+        titleTe={ui.sampleLessons.te}
+        highlightAccent={false}
+        className="hex-cell-fill"
+        ariaLabel="Sample lessons"
+      />
     </HexHoneycomb>
   );
 }

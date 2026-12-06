@@ -10,7 +10,6 @@ import {
   IconContact,
   IconFaq,
   IconLaptop,
-  IconStars,
 } from "@/components/MenuIcons";
 import { ui } from "@/lib/content";
 
@@ -37,13 +36,6 @@ const tiles = [
     icon: <IconLaptop />,
     en: "CONCEPT\nVIDEOS",
     te: "కాన్సెప్ట్\nవీడియోలు",
-  },
-  {
-    href: "/resources/testimonials",
-    variant: "orange" as const,
-    icon: <IconStars />,
-    en: "TESTIMONIALS",
-    te: "విద్యార్థి\nఅభిప్రాయాలు",
   },
   {
     href: "/resources/faqs",

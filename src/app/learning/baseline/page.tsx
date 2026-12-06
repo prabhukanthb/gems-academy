@@ -5,6 +5,11 @@ import { levels, ui } from "@/lib/content";
 
 export const metadata = { title: "Baseline Tests" };
 
+/** Struck-off Pre-Beginner / Beginner removed from the baseline list. */
+const baselineLevels = levels.filter(
+  (level) => level.id !== "toddler" && level.id !== "beginner",
+);
+
 export default function BaselinePage() {
   return (
     <SiteShell>
@@ -22,7 +27,7 @@ export default function BaselinePage() {
       </p>
 
       <ul className="anim-enter-delay-2 mt-8 space-y-3">
-        {levels.map((level) => (
+        {baselineLevels.map((level) => (
           <li key={level.id}>
             <Link
               href={`/learning/${level.id}`}
@@ -36,9 +41,6 @@ export default function BaselinePage() {
                 <span className="font-telugu ml-2 text-sm text-[#4a6a8a]">
                   {level.name.te}
                 </span>
-              </span>
-              <span className="text-[#1a4f8a]" aria-hidden>
-                →
               </span>
             </Link>
           </li>
