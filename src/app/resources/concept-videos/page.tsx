@@ -3,7 +3,8 @@ import { ui } from "@/lib/content";
 
 export const metadata = { title: "Concept Videos" };
 
-const conceptVideos = Array.from({ length: 11 }, (_, i) => {
+/** Numbered 1–10 to match the on-screen badge in each clip. */
+const conceptVideos = Array.from({ length: 10 }, (_, i) => {
   const n = i + 1;
   const pad = String(n).padStart(2, "0");
   return {
@@ -18,12 +19,12 @@ export default function ConceptVideosPage() {
   return (
     <InfoPage title={ui.conceptVideos} backHref="/learning" accent="#b01e2e">
       <p className="text-lg leading-relaxed">
-        Pan India Iconic Teacher Awards — 2024. Watch the concept videos in
-        numbered order.
+        Pan India Iconic Teacher Awards — 2024. Concept videos in numbered
+        sequence.
       </p>
       <p className="font-telugu leading-relaxed text-[#3a5a7a]">
-        పాన్ ఇండియా ఐకానిక్ టీచర్ అవార్డ్స్ — 2024. కాన్సెప్ట్ వీడియోలను
-        సంఖ్యా క్రమంలో చూడండి.
+        పాన్ ఇండియా ఐకానిక్ టీచర్ అవార్డ్స్ — 2024. కాన్సెప్ట్ వీడియోలు సంఖ్యా
+        క్రమంలో.
       </p>
 
       <ol className="mt-6 space-y-6">
