@@ -1,10 +1,16 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteShell } from "@/components/SiteShell";
 import { GlossHex } from "@/components/GlossHex";
 import { HexHoneycomb } from "@/components/HexHoneycomb";
 import { NavFooter } from "@/components/NavFooter";
-import { getLevel, levels, topics, ui } from "@/lib/content";
+import { SampleCourseList } from "@/components/SampleCourseList";
+import {
+  getLevel,
+  levels,
+  sampleLessonPlans,
+  type LevelId,
+  ui,
+} from "@/lib/content";
 
 type Props = {
   params: Promise<{ level: string }>;
@@ -26,8 +32,9 @@ export default async function LevelPage({ params }: Props) {
   const level = getLevel(id);
   if (!level) notFound();
 
-  // Struck-off sample list removed — keep only highlighted Handwriting.
-  const handwriting = topics.find((t) => t.highlight);
+  const plan =
+    sampleLessonPlans[id as LevelId] ??
+    ({ mode: "all" } as const);
 
   return (
     <SiteShell wide>
@@ -46,19 +53,14 @@ export default async function LevelPage({ params }: Props) {
         </p>
       </div>
 
-      {handwriting ? (
-        <div className="anim-enter-delay-1 mt-8 text-center">
-          <Link
-            href={`/learning/${level.id}/${handwriting.id}`}
-            className="font-brand text-2xl font-bold text-[#0d355f] hover:underline"
-          >
-            <span>{handwriting.title.en}</span>
-            <span className="font-telugu mt-1 block text-base text-[#4a6a8a]">
-              {handwriting.title.te}
-            </span>
-          </Link>
-        </div>
-      ) : null}
+      <div className="anim-enter-delay-1 mt-8">
+        <SampleCourseList levelId={level.id} plan={plan} />
+        {plan.mode !== "on-request" ? (
+          <p className="mt-4 text-center font-display text-lg font-bold text-[#b01e2e]">
+            {level.name.en}
+          </p>
+        ) : null}
+      </div>
 
       <div className="anim-enter-delay-2 mt-10">
         <HexHoneycomb perRow={4}>

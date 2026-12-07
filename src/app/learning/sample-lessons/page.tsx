@@ -1,29 +1,38 @@
 import Link from "next/link";
 import { SiteShell } from "@/components/SiteShell";
 import { NavFooter } from "@/components/NavFooter";
-import { levels, ui } from "@/lib/content";
+import { sampleLessonLevels, ui } from "@/lib/content";
 
 export const metadata = { title: "Sample Lessons" };
 
 export default function SampleLessonsPage() {
   return (
     <SiteShell>
-      <h1 className="anim-enter font-display text-3xl font-bold text-[#1a4f8a]">
-        Sample Lessons
-      </h1>
-      <p className="font-telugu anim-enter text-lg text-[#3a5a7a]">
-        {ui.sampleLessons.te}
-      </p>
+      <div className="relative anim-enter">
+        <h1 className="font-display text-3xl font-bold text-[#1a4f8a]">
+          Sample Lessons
+        </h1>
+        <p className="font-telugu text-lg text-[#3a5a7a]">
+          {ui.sampleLessons.te}
+        </p>
+        <span
+          className="absolute right-0 top-0 inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#c01018] font-display text-base font-extrabold text-white shadow"
+          aria-label="Sample course page 1"
+        >
+          1
+        </span>
+      </div>
       <p className="anim-enter-delay-1 mt-3 max-w-xl text-[#1a2a3a]">
-        Open any level to preview handwriting practice and classroom demos for
-        that group of learners.
+        Choose a level to open Sample Course Content. Tick-marked topics are
+        included for that level.
       </p>
       <p className="font-telugu text-sm text-[#4a6a8a]">
-        ఆ స్థాయి నేర్చుకునేవారి కోసం చేతిరాత అభ్యాసం మరియు తరగతి డెమోలను చూడండి.
+        స్థాయిని ఎంచుకుని నమూనా కోర్సు విషయాలు చూడండి. టిక్ గుర్తు ఉన్న అంశాలు ఆ
+        స్థాయికి చేర్చబడ్డాయి.
       </p>
 
       <ul className="anim-enter-delay-2 mt-8 space-y-3">
-        {levels.map((level) => (
+        {sampleLessonLevels.map((level) => (
           <li key={level.id}>
             <Link
               href={`/learning/${level.id}`}
@@ -38,19 +47,15 @@ export default function SampleLessonsPage() {
                   {level.name.te}
                 </span>
               </span>
+              {level.id === "professional" ? (
+                <span className="shrink-0 rounded-full bg-[#b01e2e]/10 px-2.5 py-1 text-xs font-bold text-[#b01e2e]">
+                  On request
+                </span>
+              ) : null}
             </Link>
           </li>
         ))}
       </ul>
-
-      <div className="anim-enter-delay-3 mt-8">
-        <Link
-          href="/resources/demo-videos"
-          className="inline-flex rounded-full border border-[#f0b020]/70 bg-gradient-to-br from-[#fff8d0] to-[#f0b020]/40 px-5 py-2.5 font-display text-sm font-bold text-[#5a2808] shadow-sm transition-transform hover:-translate-y-0.5"
-        >
-          {ui.demoVideos.en}
-        </Link>
-      </div>
 
       <NavFooter backHref="/learning" />
     </SiteShell>

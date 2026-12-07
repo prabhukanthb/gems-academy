@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-/** Glossy water-drop CTA — no arrow; click/tap label sits in the bulb. */
+/** Glossy water-drop CTA with upward arrow (homepage reference style). */
 export function WaterDropCTA({
   href,
   en,
@@ -14,7 +14,7 @@ export function WaterDropCTA({
     <Link
       href={href}
       aria-label={`${en} · ${te}`}
-      className="water-drop group relative mx-auto flex h-[13.5rem] w-[10.5rem] items-center justify-center transition-transform duration-300 hover:-translate-y-1.5 hover:scale-[1.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#7ec8f0] sm:h-[15rem] sm:w-[11.5rem]"
+      className="water-drop group relative mx-auto flex h-[14.5rem] w-[11rem] items-center justify-center transition-transform duration-300 hover:-translate-y-1.5 hover:scale-[1.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#7ec8f0] sm:h-[16rem] sm:w-[12rem]"
     >
       <svg
         viewBox="0 0 160 200"
@@ -52,7 +52,6 @@ export function WaterDropCTA({
           </filter>
         </defs>
 
-        {/* Teardrop silhouette */}
         <path
           d="M80 8
              C80 8 28 78 28 128
@@ -72,7 +71,6 @@ export function WaterDropCTA({
              C120 82 80 22 80 22 Z"
           fill="url(#wd-core)"
         />
-        {/* Main glass glare */}
         <ellipse
           cx="58"
           cy="78"
@@ -81,13 +79,10 @@ export function WaterDropCTA({
           fill="url(#wd-shine)"
           transform="rotate(-18 58 78)"
         />
-        {/* Tip sparkle */}
         <ellipse cx="80" cy="28" rx="6" ry="9" fill="rgba(255,255,255,0.75)" />
-        {/* Bubble highlights */}
         <circle cx="98" cy="118" r="5.5" fill="rgba(255,255,255,0.55)" />
         <circle cx="108" cy="142" r="3.5" fill="rgba(255,255,255,0.4)" />
         <circle cx="52" cy="148" r="4" fill="rgba(255,255,255,0.35)" />
-        {/* Bottom rim light */}
         <ellipse
           cx="80"
           cy="168"
@@ -95,9 +90,19 @@ export function WaterDropCTA({
           ry="7"
           fill="rgba(255,255,255,0.22)"
         />
+
+        {/* Upward arrow — white fill, dark outline (homepage reference) */}
+        <path
+          d="M80 48 L96 72 L88 72 L88 92 L72 92 L72 72 L64 72 Z"
+          fill="#ffffff"
+          stroke="#1a2a3a"
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
       </svg>
 
-      <span className="relative z-10 mt-10 flex w-[68%] flex-col items-center px-1 text-center sm:mt-12">
+      <span className="relative z-10 mt-14 flex w-[68%] flex-col items-center px-1 text-center sm:mt-16">
         <span className="font-display text-[0.72rem] font-extrabold leading-[1.15] text-white drop-shadow-[0_1px_2px_rgba(10,40,70,0.65)] sm:text-[0.82rem]">
           Click or Tap
           <br />

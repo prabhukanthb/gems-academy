@@ -137,6 +137,49 @@ export type TopicId =
   | "contextual-grammar"
   | "handwriting";
 
+/**
+ * Sample-lesson availability by level (from marked screenshots).
+ * - ticks: topics that show a check mark
+ * - mode "all": every topic is included (Standard — “All the following”)
+ * - mode "on-request": Professional — no topic list
+ */
+export type SampleLessonPlan =
+  | { mode: "ticks"; ticks: TopicId[] }
+  | { mode: "all" }
+  | { mode: "on-request" };
+
+export const sampleLessonPlans: Partial<Record<LevelId, SampleLessonPlan>> = {
+  beginner: {
+    mode: "ticks",
+    ticks: [
+      "prayer",
+      "motivational-song",
+      "tongue-twister",
+      "common-action-words",
+      "english-at-home",
+    ],
+  },
+  elementary: {
+    mode: "ticks",
+    ticks: [
+      "prayer",
+      "pledge",
+      "motivational-song",
+      "tongue-twister",
+      "common-action-words",
+      "english-at-home",
+      "english-at-school",
+      "tenses",
+      "vocabulary",
+    ],
+  },
+  standard: { mode: "all" },
+  professional: { mode: "on-request" },
+};
+
+/** Levels shown on the Sample Lessons page (Pre-Beginner removed). */
+export const sampleLessonLevels = levels.filter((l) => l.id !== "toddler");
+
 export const topics: {
   id: TopicId;
   title: Bilingual;
