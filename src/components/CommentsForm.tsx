@@ -111,7 +111,7 @@ export function CommentsForm() {
 
       <button
         type="submit"
-        className="rounded-full bg-[#1e7a3a] px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-transform hover:-translate-y-0.5"
+        className="rounded-full bg-[#1e7a3a] px-6 py-3 font-display text-base font-extrabold tracking-wide text-white shadow-md transition-transform hover:-translate-y-0.5"
       >
         Send · పంపండి
       </button>
