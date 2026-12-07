@@ -29,11 +29,9 @@ function TickMark() {
 function TopicRow({
   levelId,
   topicId,
-  showTick,
 }: {
   levelId: string;
   topicId: TopicId;
-  showTick: boolean;
 }) {
   const topic = topics.find((t) => t.id === topicId);
   if (!topic || topic.highlight) return null;
@@ -54,12 +52,12 @@ function TopicRow({
           {topic.title.te}
         </span>
       </Link>
-      {showTick ? <TickMark /> : <span className="w-6 shrink-0" aria-hidden />}
+      <TickMark />
     </li>
   );
 }
 
-/** Sample Course Content (page marked 1 layout) with per-level ticks. */
+/** Sample Course Content — only included (ticked) topics; no page number badge. */
 export function SampleCourseList({
   levelId,
   plan,
@@ -83,20 +81,22 @@ export function SampleCourseList({
     );
   }
 
-  const tickSet =
+  const includedIds: TopicId[] =
     plan.mode === "all"
-      ? null
-      : new Set<TopicId>(plan.ticks);
-  const opening = topics.filter((t) => t.group === "opening");
-  const core = topics.filter((t) => t.group === "core" && !t.highlight);
-  const handwriting = topics.find((t) => t.highlight);
+      ? topics.filter((t) => !t.highlight).map((t) => t.id)
+      : plan.ticks;
 
-  const isTicked = (id: TopicId) =>
-    plan.mode === "all" ? false : tickSet!.has(id);
+  const opening = topics.filter(
+    (t) => t.group === "opening" && includedIds.includes(t.id),
+  );
+  const core = topics.filter(
+    (t) => t.group === "core" && !t.highlight && includedIds.includes(t.id),
+  );
+  const handwriting = topics.find((t) => t.highlight);
 
   return (
     <div>
-      <div className="relative mb-4">
+      <div className="mb-4">
         <h2 className="font-display text-xl font-semibold text-[#0d355f]">
           {ui.sampleContent.en}
         </h2>
@@ -108,38 +108,27 @@ export function SampleCourseList({
             All the following:
           </p>
         ) : null}
-        {/* Page marker 1 for the Sample Course content sheet */}
-        <span
-          className="absolute -right-1 top-0 inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#c01018] font-display text-sm font-extrabold text-white shadow"
-          aria-label="Sample course page 1"
-        >
-          1
-        </span>
       </div>
 
-      <ul className="topic-list space-y-2">
-        {opening.map((topic) => (
-          <TopicRow
-            key={topic.id}
-            levelId={levelId}
-            topicId={topic.id}
-            showTick={isTicked(topic.id)}
-          />
-        ))}
-      </ul>
+      {opening.length > 0 ? (
+        <ul className="topic-list space-y-2">
+          {opening.map((topic) => (
+            <TopicRow key={topic.id} levelId={levelId} topicId={topic.id} />
+          ))}
+        </ul>
+      ) : null}
 
-      <div className="my-5 h-1 rounded-full bg-[#b01e2e]/40" />
+      {opening.length > 0 && core.length > 0 ? (
+        <div className="my-5 h-1 rounded-full bg-[#b01e2e]/40" />
+      ) : null}
 
-      <ul className="topic-list space-y-2">
-        {core.map((topic) => (
-          <TopicRow
-            key={topic.id}
-            levelId={levelId}
-            topicId={topic.id}
-            showTick={isTicked(topic.id)}
-          />
-        ))}
-      </ul>
+      {core.length > 0 ? (
+        <ul className="topic-list space-y-2">
+          {core.map((topic) => (
+            <TopicRow key={topic.id} levelId={levelId} topicId={topic.id} />
+          ))}
+        </ul>
+      ) : null}
 
       {handwriting ? (
         <div className="mt-8 text-center">

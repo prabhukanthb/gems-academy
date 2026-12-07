@@ -8,27 +8,19 @@ export const metadata = { title: "Sample Lessons" };
 export default function SampleLessonsPage() {
   return (
     <SiteShell>
-      <div className="relative anim-enter">
+      <div className="anim-enter">
         <h1 className="font-display text-3xl font-bold text-[#1a4f8a]">
           Sample Lessons
         </h1>
         <p className="font-telugu text-lg text-[#3a5a7a]">
           {ui.sampleLessons.te}
         </p>
-        <span
-          className="absolute right-0 top-0 inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#c01018] font-display text-base font-extrabold text-white shadow"
-          aria-label="Sample course page 1"
-        >
-          1
-        </span>
       </div>
       <p className="anim-enter-delay-1 mt-3 max-w-xl text-[#1a2a3a]">
-        Choose a level to open Sample Course Content. Tick-marked topics are
-        included for that level.
+        Choose a level to open Sample Course Content.
       </p>
       <p className="font-telugu text-sm text-[#4a6a8a]">
-        స్థాయిని ఎంచుకుని నమూనా కోర్సు విషయాలు చూడండి. టిక్ గుర్తు ఉన్న అంశాలు ఆ
-        స్థాయికి చేర్చబడ్డాయి.
+        స్థాయిని ఎంచుకుని నమూనా కోర్సు విషయాలు చూడండి.
       </p>
 
       <ul className="anim-enter-delay-2 mt-8 space-y-3">
