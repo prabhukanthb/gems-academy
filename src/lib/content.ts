@@ -185,12 +185,20 @@ export const topics: {
   title: Bilingual;
   group: "opening" | "core";
   highlight?: boolean;
+  /** Optional in-browser video for this topic. */
+  videoSrc?: string;
+  videoTitle?: Bilingual;
   body: Bilingual;
 }[] = [
   {
     id: "prayer",
     title: { en: "Prayer", te: "ప్రార్థన" },
     group: "opening",
+    videoSrc: "/topics/prayer.mp4",
+    videoTitle: {
+      en: "School Assembly Prayer",
+      te: "స్కూల్ అసెంబ్లీ ప్రార్థన",
+    },
     body: {
       en: "Begin each session with a short prayer that sets a calm, focused mood for learning English together.",
       te: "ప్రతి సెషన్‌ను చిన్న ప్రార్థనతో ప్రారంభించి, కలిసి ఇంగ్లీష్ నేర్చుకోవడానికి ప్రశాంతమైన వాతావరణం సృష్టించండి.",

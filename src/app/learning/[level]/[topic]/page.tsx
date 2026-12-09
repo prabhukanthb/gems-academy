@@ -44,6 +44,30 @@ export default async function TopicPage({ params }: Props) {
           {topic.title.te}
         </p>
 
+        {topic.videoSrc ? (
+          <div className="mt-8 overflow-hidden rounded-2xl border border-[#e0c878]/70 bg-[#fffdf6] shadow-sm">
+            {topic.videoTitle ? (
+              <div className="border-b border-[#e0c878]/50 px-4 py-3">
+                <p className="font-display text-base font-bold text-[#0d355f]">
+                  {topic.videoTitle.en}
+                </p>
+                <p className="font-telugu text-sm text-[#4a6a8a]">
+                  {topic.videoTitle.te}
+                </p>
+              </div>
+            ) : null}
+            <video
+              className="aspect-video w-full bg-black"
+              controls
+              preload="metadata"
+              playsInline
+              src={topic.videoSrc}
+            >
+              Your browser does not support the video tag.
+            </video>
+          </div>
+        ) : null}
+
         <div className="mt-8 space-y-6 rounded-2xl border border-[#c5d8e8] bg-white/70 p-6 shadow-sm backdrop-blur-sm">
           <section>
             <h2 className="font-display text-sm font-semibold uppercase tracking-wider text-[#1a4f8a]">
