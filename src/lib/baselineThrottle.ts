@@ -100,10 +100,5 @@ export async function withAuthDelay<T>(work: () => Promise<T>): Promise<T> {
 
 export function getRegisterInviteCode(): string | null {
   const fromEnv = process.env.BASELINE_INVITE_CODE?.trim() ?? "";
-  if (fromEnv) return fromEnv;
-  // Local / unpublished fallback only — production publish should bind the secret.
-  if (!process.env.DATABASE_URL?.trim() && process.env.NODE_ENV !== "production") {
-    return "GEMS-HOME";
-  }
-  return null;
+  return fromEnv || null;
 }
