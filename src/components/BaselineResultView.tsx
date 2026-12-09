@@ -6,31 +6,25 @@ import { useEffect, useState } from "react";
 import type { StoredSubmission } from "@/lib/baselineTest";
 
 const ACADEMY_WHATSAPP = "919494447457";
-const PHONE_KEY = "gems-baseline-phone";
 
 export function BaselineResultView() {
   const searchParams = useSearchParams();
   const id = searchParams.get("id") ?? "";
-  const phoneParam = searchParams.get("phone") ?? "";
   const [submission, setSubmission] = useState<StoredSubmission | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const phone =
-      phoneParam ||
-      (typeof window !== "undefined"
-        ? window.localStorage.getItem(PHONE_KEY) ?? ""
-        : "");
-    if (!id || !phone) {
+    if (!id) {
       setReady(true);
-      setError("Missing result id or mobile number.");
+      setError("Missing result id.");
       return;
     }
     void (async () => {
       try {
         const res = await fetch(
-          `/api/baseline/result?id=${encodeURIComponent(id)}&phone=${encodeURIComponent(phone)}`,
+          `/api/baseline/result?id=${encodeURIComponent(id)}`,
+          { credentials: "same-origin" },
         );
         const data = (await res.json()) as {
           error?: string;
@@ -41,7 +35,6 @@ export function BaselineResultView() {
           setSubmission(null);
         } else {
           setSubmission(data.submission);
-          window.localStorage.setItem(PHONE_KEY, data.submission.phone);
         }
       } catch {
         setError("Could not load result.");
@@ -49,7 +42,7 @@ export function BaselineResultView() {
         setReady(true);
       }
     })();
-  }, [id, phoneParam]);
+  }, [id]);
 
   if (!ready) {
     return (

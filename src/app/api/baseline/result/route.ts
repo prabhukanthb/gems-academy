@@ -1,13 +1,14 @@
-import { getSubmissionForPhone, normalizePhone } from "@/lib/baselineApi";
+import { getSubmissionForPhone } from "@/lib/baselineApi";
+import { getSessionPhone, unauthorized } from "@/lib/baselineSession";
 
 export async function GET(request: Request) {
-  const url = new URL(request.url);
-  const id = String(url.searchParams.get("id") ?? "").trim();
-  const phone = normalizePhone(url.searchParams.get("phone") ?? "");
-  if (!id || !phone) {
-    return Response.json({ error: "id and phone required" }, { status: 400 });
+  const id = String(new URL(request.url).searchParams.get("id") ?? "").trim();
+  if (!id) {
+    return Response.json({ error: "Result id required" }, { status: 400 });
   }
   try {
+    const phone = await getSessionPhone(request);
+    if (!phone) return unauthorized();
     const submission = await getSubmissionForPhone(id, phone);
     if (!submission) {
       return Response.json({ error: "Result not found" }, { status: 404 });

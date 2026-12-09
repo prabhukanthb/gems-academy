@@ -2,22 +2,16 @@ import {
   assertSameOriginWrite,
   getProfile,
   listSubmissions,
-  normalizePhone,
   saveProfile,
 } from "@/lib/baselineApi";
+import { getSessionPhone, unauthorized } from "@/lib/baselineSession";
 
 export async function GET(request: Request) {
-  const phone = normalizePhone(
-    new URL(request.url).searchParams.get("phone") ?? "",
-  );
-  if (!phone) {
-    return Response.json({ error: "Phone required" }, { status: 400 });
-  }
   try {
+    const phone = await getSessionPhone(request);
+    if (!phone) return unauthorized();
     const profile = await getProfile(phone);
-    if (!profile) {
-      return Response.json({ error: "Not found" }, { status: 404 });
-    }
+    if (!profile) return unauthorized();
     const submissions = await listSubmissions(phone);
     return Response.json({ profile, submissions });
   } catch (error) {
@@ -30,8 +24,10 @@ export async function POST(request: Request) {
   const blocked = assertSameOriginWrite(request);
   if (blocked) return blocked;
 
+  const phone = await getSessionPhone(request);
+  if (!phone) return unauthorized();
+
   let body: {
-    phone?: string;
     name?: string;
     className?: string;
     school?: string;
@@ -43,18 +39,11 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  const phone = normalizePhone(String(body.phone ?? ""));
   const name = String(body.name ?? "").trim();
   const className = String(body.className ?? "").trim();
   const school = String(body.school ?? "").trim();
   const parentName = String(body.parentName ?? "").trim();
 
-  if (!phone) {
-    return Response.json(
-      { error: "Enter a valid 10-digit mobile number." },
-      { status: 400 },
-    );
-  }
   if (!name || !className || !school || !parentName) {
     return Response.json(
       { error: "Please fill every student detail field." },

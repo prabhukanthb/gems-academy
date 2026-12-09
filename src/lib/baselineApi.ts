@@ -3,7 +3,6 @@ import {
   getLevelMeta,
   type BaselineAnswer,
   type BaselineLevelId,
-  type BaselineStudent,
   type LearnerProfile,
   type StoredSubmission,
   type SubmissionSummary,
@@ -22,7 +21,7 @@ type LearnerRow = {
   class_name: string;
   school: string;
   parent_name: string;
-  profile_complete: boolean;
+  profile_complete: boolean | number | string;
 };
 
 type SubmissionRow = {
@@ -50,14 +49,24 @@ export function assertSameOriginWrite(request: Request): Response | null {
   return null;
 }
 
+function isCompleteFlag(value: LearnerRow["profile_complete"]): boolean {
+  return value === true || value === 1 || value === "t" || value === "true";
+}
+
 function mapLearner(row: LearnerRow): LearnerProfile {
+  const name = row.name?.trim() ?? "";
+  const className = row.class_name?.trim() ?? "";
+  const school = row.school?.trim() ?? "";
+  const parentName = row.parent_name?.trim() ?? "";
+  const flagged = isCompleteFlag(row.profile_complete);
+  const filled = Boolean(name && className && school && parentName);
   return {
     phone: row.phone,
-    name: row.name,
-    className: row.class_name,
-    school: row.school,
-    parentName: row.parent_name,
-    profileComplete: row.profile_complete,
+    name,
+    className,
+    school,
+    parentName,
+    profileComplete: flagged && filled,
   };
 }
 

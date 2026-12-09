@@ -58,19 +58,13 @@ export function BaselineTestFlow() {
   );
 
   useEffect(() => {
-    const saved = window.localStorage.getItem(PHONE_KEY) ?? "";
-    if (!saved) {
-      setBooting(false);
-      return;
-    }
     void (async () => {
       try {
-        const res = await fetch(
-          `/api/baseline/profile?phone=${encodeURIComponent(saved)}`,
-        );
+        const res = await fetch("/api/baseline/profile", {
+          credentials: "same-origin",
+        });
         if (!res.ok) {
           window.localStorage.removeItem(PHONE_KEY);
-          setBooting(false);
           return;
         }
         const data = (await res.json()) as {
@@ -84,6 +78,7 @@ export function BaselineTestFlow() {
         setClassName(data.profile.className);
         setSchool(data.profile.school);
         setParentName(data.profile.parentName);
+        window.localStorage.setItem(PHONE_KEY, data.profile.phone);
         setStep(data.profile.profileComplete ? "hub" : "details");
       } catch {
         window.localStorage.removeItem(PHONE_KEY);
@@ -100,6 +95,7 @@ export function BaselineTestFlow() {
     try {
       const res = await fetch("/api/baseline/login", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone }),
       });
@@ -119,9 +115,9 @@ export function BaselineTestFlow() {
       setSchool(data.profile.school);
       setParentName(data.profile.parentName);
       if (data.profile.profileComplete) {
-        const full = await fetch(
-          `/api/baseline/profile?phone=${encodeURIComponent(data.profile.phone)}`,
-        );
+        const full = await fetch("/api/baseline/profile", {
+          credentials: "same-origin",
+        });
         if (full.ok) {
           const body = (await full.json()) as {
             submissions: SubmissionSummary[];
@@ -146,9 +142,9 @@ export function BaselineTestFlow() {
     try {
       const res = await fetch("/api/baseline/profile", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          phone,
           name,
           className,
           school,
@@ -163,7 +159,20 @@ export function BaselineTestFlow() {
         setError(data.error || "Could not save details.");
         return;
       }
+      if (!data.profile.profileComplete) {
+        setError("Please fill every student detail field.");
+        return;
+      }
       setProfile(data.profile);
+      const full = await fetch("/api/baseline/profile", {
+        credentials: "same-origin",
+      });
+      if (full.ok) {
+        const body = (await full.json()) as {
+          submissions: SubmissionSummary[];
+        };
+        setSubmissions(body.submissions);
+      }
       setStep("hub");
     } catch {
       setError("Network error. Try again.");
@@ -175,6 +184,11 @@ export function BaselineTestFlow() {
   function startTest(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
+    if (!profile?.profileComplete) {
+      setError("Complete your student details before taking a test.");
+      setStep("details");
+      return;
+    }
     if (!level) {
       setError("Choose Beginner, Elementary, or Standard.");
       return;
@@ -187,7 +201,11 @@ export function BaselineTestFlow() {
   async function onSubmitTest(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
-    if (!level || !profile) return;
+    if (!level || !profile?.profileComplete) {
+      setError("Complete your student details before taking a test.");
+      setStep("details");
+      return;
+    }
     setBusy(true);
     try {
       const payload = questions.map((question) => ({
@@ -199,13 +217,11 @@ export function BaselineTestFlow() {
       }));
       const res = await fetch("/api/baseline/submit", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          phone,
           level,
           answers: payload,
-          answeredCount,
-          total,
         }),
       });
       const data = (await res.json()) as {
@@ -217,7 +233,7 @@ export function BaselineTestFlow() {
         return;
       }
       router.push(
-        `/learning/baseline/result?id=${encodeURIComponent(data.submission.id)}&phone=${encodeURIComponent(phone)}`,
+        `/learning/baseline/result?id=${encodeURIComponent(data.submission.id)}`,
       );
     } catch {
       setError("Network error while saving. Try again.");
@@ -226,7 +242,15 @@ export function BaselineTestFlow() {
     }
   }
 
-  function logout() {
+  async function logout() {
+    try {
+      await fetch("/api/baseline/logout", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+    } catch {
+      // ignore
+    }
     window.localStorage.removeItem(PHONE_KEY);
     setPhone("");
     setProfile(null);
@@ -461,7 +485,7 @@ export function BaselineTestFlow() {
               {submissions.map((item) => (
                 <li key={item.id}>
                   <Link
-                    href={`/learning/baseline/result?id=${encodeURIComponent(item.id)}&phone=${encodeURIComponent(phone)}`}
+                    href={`/learning/baseline/result?id=${encodeURIComponent(item.id)}`}
                     className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#c5d8e8] bg-[#fffdf6] px-4 py-3 transition-transform hover:-translate-y-0.5"
                   >
                     <span>

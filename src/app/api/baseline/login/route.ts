@@ -3,6 +3,10 @@ import {
   loginOrRegister,
   normalizePhone,
 } from "@/lib/baselineApi";
+import {
+  createSession,
+  sessionCookieHeader,
+} from "@/lib/baselineSession";
 
 export async function POST(request: Request) {
   const blocked = assertSameOriginWrite(request);
@@ -25,7 +29,14 @@ export async function POST(request: Request) {
 
   try {
     const result = await loginOrRegister(phone);
-    return Response.json(result);
+    const token = await createSession(phone);
+    return new Response(JSON.stringify(result), {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json",
+        "Set-Cookie": sessionCookieHeader(token),
+      },
+    });
   } catch (error) {
     console.error("baseline login failed", error);
     return Response.json({ error: "Login failed. Try again." }, { status: 500 });

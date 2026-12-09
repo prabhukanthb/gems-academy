@@ -1,8 +1,8 @@
 import {
   assertSameOriginWrite,
-  normalizePhone,
   saveTestSubmission,
 } from "@/lib/baselineApi";
+import { getSessionPhone, unauthorized } from "@/lib/baselineSession";
 import type { BaselineAnswer, BaselineLevelId } from "@/lib/baselineTest";
 import { getQuestions } from "@/lib/baselineTest";
 
@@ -12,12 +12,12 @@ export async function POST(request: Request) {
   const blocked = assertSameOriginWrite(request);
   if (blocked) return blocked;
 
+  const phone = await getSessionPhone(request);
+  if (!phone) return unauthorized();
+
   let body: {
-    phone?: string;
     level?: string;
     answers?: BaselineAnswer[];
-    answeredCount?: number;
-    total?: number;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -25,11 +25,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  const phone = normalizePhone(String(body.phone ?? ""));
   const level = String(body.level ?? "") as BaselineLevelId;
-  if (!phone) {
-    return Response.json({ error: "Phone required" }, { status: 400 });
-  }
   if (!LEVELS.has(level)) {
     return Response.json({ error: "Choose a valid level." }, { status: 400 });
   }
@@ -37,10 +33,15 @@ export async function POST(request: Request) {
   const expected = getQuestions(level);
   const answers = Array.isArray(body.answers) ? body.answers : [];
   if (answers.length !== expected.length) {
-    return Response.json({ error: "Incomplete answers payload." }, { status: 400 });
+    return Response.json(
+      { error: "Incomplete answers payload." },
+      { status: 400 },
+    );
   }
 
-  const answeredCount = answers.filter((a) => Boolean(a.response?.trim())).length;
+  const answeredCount = answers.filter((a) =>
+    Boolean(a.response?.trim()),
+  ).length;
   if (answeredCount === 0) {
     return Response.json(
       { error: "Answer at least one question before saving." },
