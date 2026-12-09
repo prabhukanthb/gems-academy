@@ -50,13 +50,26 @@ export function BaselineResultView() {
     );
   }
 
-  const { student, answers, answeredCount, total, createdAt } = submission;
+  const {
+    student,
+    answers,
+    answeredCount,
+    total,
+    createdAt,
+    levelLabel,
+    level,
+  } = submission;
   const when = new Date(createdAt).toLocaleString();
+  const title =
+    level === "elementary"
+      ? "LEARNER’S INITIAL STATUS · RESULT"
+      : "BASE LINE TEST · RESULT";
 
   function shareWhatsApp() {
     const lines = [
-      "GEMS Academy — Baseline Test result",
+      `GEMS Academy — ${levelLabel} Baseline result`,
       "",
+      `Level: ${levelLabel}`,
       `Name: ${student.name}`,
       `Class: ${student.className}`,
       `School: ${student.school}`,
@@ -65,14 +78,17 @@ export function BaselineResultView() {
       `Answered: ${answeredCount}/${total}`,
       `Date: ${when}`,
       "",
-      ...answers.map((item, index) => {
+      ...answers.map((item) => {
         const reply = item.response || "(blank)";
-        return `${index + 1}. ${item.prompt}\n→ ${reply}`;
+        const section = item.section ? ` [${item.section}]` : "";
+        return `${item.number}.${section} ${item.prompt}\n→ ${reply}`;
       }),
     ];
     const url = `https://wa.me/${ACADEMY_WHATSAPP}?text=${encodeURIComponent(lines.join("\n"))}`;
     window.open(url, "_blank", "noopener,noreferrer");
   }
+
+  let lastSection = "";
 
   return (
     <div className="anim-enter mt-6 space-y-5">
@@ -83,9 +99,12 @@ export function BaselineResultView() {
               GEMS Academy
             </p>
             <div className="mt-2 inline-flex rounded-lg border-2 border-[#0d355f] px-3 py-1 font-display text-sm font-extrabold tracking-wide text-[#0d355f]">
-              BASE LINE TEST · RESULT
+              {title}
             </div>
-            <p className="mt-2 text-sm text-[#4a6a8a]">Saved {when}</p>
+            <p className="mt-2 text-sm font-semibold text-[#1a4f8a]">
+              Level · స్థాయి: {levelLabel}
+            </p>
+            <p className="mt-1 text-sm text-[#4a6a8a]">Saved {when}</p>
           </div>
           <div
             className="flex h-20 w-20 flex-col items-center justify-center rounded-full border-2 border-[#0d355f] bg-white"
@@ -114,26 +133,35 @@ export function BaselineResultView() {
         </dl>
       </div>
 
-      <ol className="space-y-3">
-        {answers.map((item, index) => (
-          <li
-            key={index}
-            className="rounded-2xl border border-[#c5d8e8] bg-white/80 p-4 shadow-sm"
-          >
-            <p className="font-display text-sm font-bold text-[#8f6a1c]">
-              {index + 1}.
-            </p>
-            <p className="mt-1 font-semibold text-[#0d355f]">{item.prompt}</p>
-            <p className="mt-2 border-t border-dashed border-[#c5d8e8] pt-2 text-[#1a2a3a]">
-              {item.response ? (
-                item.response
-              ) : (
-                <span className="italic text-[#6a8098]">No answer</span>
-              )}
-            </p>
-          </li>
-        ))}
-      </ol>
+      <div className="space-y-3">
+        {answers.map((item) => {
+          const showSection =
+            Boolean(item.section) && item.section !== lastSection;
+          if (item.section) lastSection = item.section;
+          return (
+            <div key={item.questionId ?? item.number}>
+              {showSection ? (
+                <h3 className="mb-2 font-display text-sm font-extrabold uppercase tracking-[0.18em] text-[#8f6a1c]">
+                  {item.section}
+                </h3>
+              ) : null}
+              <div className="rounded-2xl border border-[#c5d8e8] bg-white/80 p-4 shadow-sm">
+                <p className="font-display text-sm font-bold text-[#8f6a1c]">
+                  {item.number}.
+                </p>
+                <p className="mt-1 font-semibold text-[#0d355f]">{item.prompt}</p>
+                <p className="mt-2 whitespace-pre-line border-t border-dashed border-[#c5d8e8] pt-2 text-[#1a2a3a]">
+                  {item.response ? (
+                    item.response
+                  ) : (
+                    <span className="italic text-[#6a8098]">No answer</span>
+                  )}
+                </p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
 
       <div className="flex flex-wrap gap-3 print:hidden">
         <button
