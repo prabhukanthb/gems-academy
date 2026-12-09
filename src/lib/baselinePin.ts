@@ -1,6 +1,7 @@
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 
-const PIN_RE = /^\d{4,6}$/;
+/** 6-digit PIN keeps the space smaller to memorize but rate limits block guessing. */
+const PIN_RE = /^\d{6}$/;
 
 export function normalizePin(input: string): string | null {
   const pin = String(input ?? "").trim();
