@@ -24,7 +24,8 @@ import {
   type SubmissionSummary,
 } from "@/lib/baselineTest";
 
-type Step = "login" | "details" | "hub" | "test";
+type Step = "login" | "pin" | "details" | "hub" | "test";
+type PinMode = "login" | "register";
 
 const PHONE_KEY = "gems-baseline-phone";
 
@@ -32,6 +33,9 @@ export function BaselineTestFlow() {
   const router = useRouter();
   const [step, setStep] = useState<Step>("login");
   const [phone, setPhone] = useState("");
+  const [pin, setPin] = useState("");
+  const [pinConfirm, setPinConfirm] = useState("");
+  const [pinMode, setPinMode] = useState<PinMode>("login");
   const [profile, setProfile] = useState<LearnerProfile | null>(null);
   const [submissions, setSubmissions] = useState<SubmissionSummary[]>([]);
   const [name, setName] = useState("");
@@ -88,12 +92,38 @@ export function BaselineTestFlow() {
     })();
   }, []);
 
-  async function onLogin(e: FormEvent<HTMLFormElement>) {
+  async function applyAuthedProfile(next: LearnerProfile) {
+    window.localStorage.setItem(PHONE_KEY, next.phone);
+    setPhone(next.phone);
+    setProfile(next);
+    setName(next.name);
+    setClassName(next.className);
+    setSchool(next.school);
+    setParentName(next.parentName);
+    setPin("");
+    setPinConfirm("");
+    if (next.profileComplete) {
+      const full = await fetch("/api/baseline/profile", {
+        credentials: "same-origin",
+      });
+      if (full.ok) {
+        const body = (await full.json()) as {
+          submissions: SubmissionSummary[];
+        };
+        setSubmissions(body.submissions);
+      }
+      setStep("hub");
+    } else {
+      setStep("details");
+    }
+  }
+
+  async function onLookupPhone(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
     setBusy(true);
     try {
-      const res = await fetch("/api/baseline/login", {
+      const res = await fetch("/api/baseline/lookup", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -101,33 +131,47 @@ export function BaselineTestFlow() {
       });
       const data = (await res.json()) as {
         error?: string;
+        exists?: boolean;
+      };
+      if (!res.ok) {
+        setError(data.error || "Could not check this number.");
+        return;
+      }
+      setPinMode(data.exists ? "login" : "register");
+      setPin("");
+      setPinConfirm("");
+      setStep("pin");
+    } catch {
+      setError("Network error. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onSubmitPin(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError("");
+    if (pinMode !== "login" && pin !== pinConfirm) {
+      setError("PIN and confirm PIN must match.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/baseline/login", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone, pin, mode: pinMode }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
         profile?: LearnerProfile;
       };
       if (!res.ok || !data.profile) {
-        setError(data.error || "Login failed.");
+        setError(data.error || "Could not sign in.");
         return;
       }
-      window.localStorage.setItem(PHONE_KEY, data.profile.phone);
-      setPhone(data.profile.phone);
-      setProfile(data.profile);
-      setName(data.profile.name);
-      setClassName(data.profile.className);
-      setSchool(data.profile.school);
-      setParentName(data.profile.parentName);
-      if (data.profile.profileComplete) {
-        const full = await fetch("/api/baseline/profile", {
-          credentials: "same-origin",
-        });
-        if (full.ok) {
-          const body = (await full.json()) as {
-            submissions: SubmissionSummary[];
-          };
-          setSubmissions(body.submissions);
-        }
-        setStep("hub");
-      } else {
-        setStep("details");
-      }
+      await applyAuthedProfile(data.profile);
     } catch {
       setError("Network error. Try again.");
     } finally {
@@ -253,6 +297,9 @@ export function BaselineTestFlow() {
     }
     window.localStorage.removeItem(PHONE_KEY);
     setPhone("");
+    setPin("");
+    setPinConfirm("");
+    setPinMode("login");
     setProfile(null);
     setSubmissions([]);
     setName("");
@@ -274,7 +321,11 @@ export function BaselineTestFlow() {
 
   if (step === "login") {
     return (
-      <form className="anim-enter mt-8 space-y-4" onSubmit={onLogin} noValidate>
+      <form
+        className="anim-enter mt-8 space-y-4"
+        onSubmit={onLookupPhone}
+        noValidate
+      >
         <div className="rounded-2xl border border-[#e0c878]/70 bg-[#fffdf6] p-5 shadow-sm sm:p-6">
           <p className="font-display text-xs font-bold uppercase tracking-[0.2em] text-[#8f6a1c]">
             Login · లాగిన్
@@ -284,7 +335,8 @@ export function BaselineTestFlow() {
           </h2>
           <p className="font-telugu text-sm text-[#4a6a8a]">మొబైల్ నంబర్</p>
           <p className="mt-2 text-sm text-[#3a5a7a]">
-            Enter your mobile number to register or open saved results.
+            Enter your mobile number. New learners create a PIN; returning
+            learners enter their PIN to open saved results.
           </p>
           <Field
             labelEn="Mobile number"
@@ -306,6 +358,82 @@ export function BaselineTestFlow() {
           >
             {busy ? "Please wait… · వేచి ఉండండి…" : "Continue · కొనసాగించండి"}
           </button>
+        </div>
+      </form>
+    );
+  }
+
+  if (step === "pin") {
+    const creating = pinMode !== "login";
+    return (
+      <form
+        className="anim-enter mt-8 space-y-4"
+        onSubmit={onSubmitPin}
+        noValidate
+      >
+        <div className="rounded-2xl border border-[#e0c878]/70 bg-[#fffdf6] p-5 shadow-sm sm:p-6">
+          <p className="font-display text-xs font-bold uppercase tracking-[0.2em] text-[#8f6a1c]">
+            Security · భద్రత
+          </p>
+          <h2 className="font-display mt-1 text-xl font-bold text-[#0d355f]">
+            {creating ? "Create a PIN" : "Enter your PIN"}
+          </h2>
+          <p className="font-telugu text-sm text-[#4a6a8a]">
+            {creating ? "PIN సృష్టించండి" : "మీ PIN ఇవ్వండి"}
+          </p>
+          <p className="mt-2 text-sm text-[#3a5a7a]">Mobile · {phone}</p>
+          <Field
+            labelEn="PIN"
+            labelTe="PIN"
+            value={pin}
+            onChange={setPin}
+            type="password"
+            inputMode="numeric"
+            autoComplete={creating ? "new-password" : "current-password"}
+            placeholder="4–6 digits"
+            required
+            className="mt-4"
+          />
+          {creating ? (
+            <Field
+              labelEn="Confirm PIN"
+              labelTe="PIN నిర్ధారించండి"
+              value={pinConfirm}
+              onChange={setPinConfirm}
+              type="password"
+              inputMode="numeric"
+              autoComplete="new-password"
+              placeholder="Re-enter PIN"
+              required
+              className="mt-4"
+            />
+          ) : null}
+          {error ? <ErrorBox message={error} /> : null}
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button
+              type="submit"
+              disabled={busy}
+              className="rounded-full bg-[#1a4f8a] px-6 py-3 font-display text-base font-extrabold tracking-wide text-white shadow-md disabled:opacity-70"
+            >
+              {busy
+                ? "Please wait… · వేచి ఉండండి…"
+                : creating
+                  ? "Save PIN & continue · PIN సేవ్ చేయండి"
+                  : "Sign in · సైన్ ఇన్"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStep("login");
+                setError("");
+                setPin("");
+                setPinConfirm("");
+              }}
+              className="rounded-full border border-[#1a4f8a]/30 bg-white px-5 py-3 text-sm font-semibold text-[#1a4f8a]"
+            >
+              Change number
+            </button>
+          </div>
         </div>
       </form>
     );
