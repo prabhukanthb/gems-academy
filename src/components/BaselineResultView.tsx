@@ -3,23 +3,53 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import {
-  getSubmission,
-  type BaselineSubmission,
-} from "@/lib/baselineTest";
+import type { StoredSubmission } from "@/lib/baselineTest";
 
 const ACADEMY_WHATSAPP = "919494447457";
+const PHONE_KEY = "gems-baseline-phone";
 
 export function BaselineResultView() {
   const searchParams = useSearchParams();
   const id = searchParams.get("id") ?? "";
-  const [submission, setSubmission] = useState<BaselineSubmission | null>(null);
+  const phoneParam = searchParams.get("phone") ?? "";
+  const [submission, setSubmission] = useState<StoredSubmission | null>(null);
   const [ready, setReady] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    setSubmission(id ? getSubmission(id) : null);
-    setReady(true);
-  }, [id]);
+    const phone =
+      phoneParam ||
+      (typeof window !== "undefined"
+        ? window.localStorage.getItem(PHONE_KEY) ?? ""
+        : "");
+    if (!id || !phone) {
+      setReady(true);
+      setError("Missing result id or mobile number.");
+      return;
+    }
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/baseline/result?id=${encodeURIComponent(id)}&phone=${encodeURIComponent(phone)}`,
+        );
+        const data = (await res.json()) as {
+          error?: string;
+          submission?: StoredSubmission;
+        };
+        if (!res.ok || !data.submission) {
+          setError(data.error || "Result not found");
+          setSubmission(null);
+        } else {
+          setSubmission(data.submission);
+          window.localStorage.setItem(PHONE_KEY, data.submission.phone);
+        }
+      } catch {
+        setError("Could not load result.");
+      } finally {
+        setReady(true);
+      }
+    })();
+  }, [id, phoneParam]);
 
   if (!ready) {
     return (
@@ -37,14 +67,14 @@ export function BaselineResultView() {
         </h2>
         <p className="font-telugu mt-1 text-[#4a6a8a]">ఫలితం కనబడలేదు</p>
         <p className="mt-3 text-sm text-[#1a2a3a]">
-          This preview is saved on the device that took the test. Open the same
-          browser, or take the test again.
+          {error ||
+            "Log in with the same mobile number used when you saved this test."}
         </p>
         <Link
           href="/learning/baseline"
           className="mt-5 inline-flex rounded-full bg-[#1a4f8a] px-5 py-2.5 font-display text-sm font-bold text-white"
         >
-          Take baseline test · పరీక్ష రాయండి
+          Login · లాగిన్
         </Link>
       </div>
     );
@@ -139,7 +169,7 @@ export function BaselineResultView() {
         {answers.map((item) => {
           const showSection =
             Boolean(item.section) && item.section !== lastSection;
-          if (item.section) lastSection = item.section;
+          if (item.section) lastSection = item.section ?? "";
           return (
             <div key={item.questionId ?? item.number}>
               {showSection ? (
@@ -184,7 +214,7 @@ export function BaselineResultView() {
           href="/learning/baseline"
           className="rounded-full bg-[#1a4f8a] px-5 py-2.5 font-display text-sm font-bold text-white"
         >
-          Take another test
+          Back to my tests
         </Link>
       </div>
     </div>

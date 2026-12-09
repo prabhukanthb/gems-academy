@@ -28,6 +28,30 @@ export type BaselineSubmission = {
   total: number;
 };
 
+export type LearnerProfile = {
+  phone: string;
+  name: string;
+  className: string;
+  school: string;
+  parentName: string;
+  profileComplete: boolean;
+};
+
+export type SubmissionSummary = {
+  id: string;
+  level: BaselineLevelId;
+  levelLabel: string;
+  answeredCount: number;
+  total: number;
+  createdAt: string;
+};
+
+export type StoredSubmission = SubmissionSummary & {
+  phone: string;
+  student: BaselineStudent;
+  answers: BaselineAnswer[];
+};
+
 export type QuestionKind = "text" | "textarea" | "dual" | "choice" | "yesno";
 
 export type BaselineQuestion = {

@@ -1,0 +1,233 @@
+import {
+  createSubmissionId,
+  getLevelMeta,
+  type BaselineAnswer,
+  type BaselineLevelId,
+  type BaselineStudent,
+  type LearnerProfile,
+  type StoredSubmission,
+  type SubmissionSummary,
+} from "@/lib/baselineTest";
+import { sql } from "@/lib/db";
+
+export type {
+  LearnerProfile,
+  StoredSubmission,
+  SubmissionSummary,
+};
+
+type LearnerRow = {
+  phone: string;
+  name: string;
+  class_name: string;
+  school: string;
+  parent_name: string;
+  profile_complete: boolean;
+};
+
+type SubmissionRow = {
+  id: string;
+  phone: string;
+  level: string;
+  level_label: string;
+  answers_json: string;
+  answered_count: number;
+  total: number;
+  created_at: string | Date;
+};
+
+export function normalizePhone(input: string): string | null {
+  const digits = input.replace(/\D/g, "");
+  if (digits.length < 10) return null;
+  return digits.slice(-10);
+}
+
+export function assertSameOriginWrite(request: Request): Response | null {
+  const site = request.headers.get("sec-fetch-site");
+  if (site !== null && site !== "same-origin" && site !== "none") {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
+  return null;
+}
+
+function mapLearner(row: LearnerRow): LearnerProfile {
+  return {
+    phone: row.phone,
+    name: row.name,
+    className: row.class_name,
+    school: row.school,
+    parentName: row.parent_name,
+    profileComplete: row.profile_complete,
+  };
+}
+
+export async function loginOrRegister(
+  phone: string,
+): Promise<{ profile: LearnerProfile; isNew: boolean }> {
+  const existing = await sql<LearnerRow>(
+    "select phone, name, class_name, school, parent_name, profile_complete from baseline_learners where phone = $1",
+    [phone],
+  );
+  if (existing[0]) {
+    return { profile: mapLearner(existing[0]), isNew: false };
+  }
+  await sql(
+    "insert into baseline_learners (phone) values ($1) on conflict (phone) do nothing",
+    [phone],
+  );
+  const created = await sql<LearnerRow>(
+    "select phone, name, class_name, school, parent_name, profile_complete from baseline_learners where phone = $1",
+    [phone],
+  );
+  return { profile: mapLearner(created[0]!), isNew: true };
+}
+
+export async function saveProfile(input: {
+  phone: string;
+  name: string;
+  className: string;
+  school: string;
+  parentName: string;
+}): Promise<LearnerProfile> {
+  await sql(
+    `insert into baseline_learners (phone, name, class_name, school, parent_name, profile_complete, updated_at)
+     values ($1, $2, $3, $4, $5, true, now())
+     on conflict (phone) do update set
+       name = excluded.name,
+       class_name = excluded.class_name,
+       school = excluded.school,
+       parent_name = excluded.parent_name,
+       profile_complete = true,
+       updated_at = now()`,
+    [input.phone, input.name, input.className, input.school, input.parentName],
+  );
+  const rows = await sql<LearnerRow>(
+    "select phone, name, class_name, school, parent_name, profile_complete from baseline_learners where phone = $1",
+    [input.phone],
+  );
+  return mapLearner(rows[0]!);
+}
+
+export async function getProfile(
+  phone: string,
+): Promise<LearnerProfile | null> {
+  const rows = await sql<LearnerRow>(
+    "select phone, name, class_name, school, parent_name, profile_complete from baseline_learners where phone = $1",
+    [phone],
+  );
+  return rows[0] ? mapLearner(rows[0]) : null;
+}
+
+export async function listSubmissions(
+  phone: string,
+): Promise<SubmissionSummary[]> {
+  const rows = await sql<SubmissionRow>(
+    `select id, phone, level, level_label, answers_json, answered_count, total, created_at
+     from baseline_submissions
+     where phone = $1
+     order by created_at desc
+     limit 50`,
+    [phone],
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    level: row.level as BaselineLevelId,
+    levelLabel: row.level_label,
+    answeredCount: row.answered_count,
+    total: row.total,
+    createdAt:
+      typeof row.created_at === "string"
+        ? row.created_at
+        : row.created_at.toISOString(),
+  }));
+}
+
+export async function saveTestSubmission(input: {
+  phone: string;
+  level: BaselineLevelId;
+  answers: BaselineAnswer[];
+  answeredCount: number;
+  total: number;
+}): Promise<StoredSubmission> {
+  const profile = await getProfile(input.phone);
+  if (!profile || !profile.profileComplete) {
+    throw new Error("Complete your student details before taking a test.");
+  }
+  const meta = getLevelMeta(input.level);
+  const id = createSubmissionId();
+  await sql(
+    `insert into baseline_submissions
+      (id, phone, level, level_label, answers_json, answered_count, total)
+     values ($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      id,
+      input.phone,
+      input.level,
+      meta.labelEn,
+      JSON.stringify(input.answers),
+      input.answeredCount,
+      input.total,
+    ],
+  );
+  return {
+    id,
+    phone: input.phone,
+    level: input.level,
+    levelLabel: meta.labelEn,
+    answeredCount: input.answeredCount,
+    total: input.total,
+    createdAt: new Date().toISOString(),
+    student: {
+      name: profile.name,
+      className: profile.className,
+      school: profile.school,
+      phone: profile.phone,
+      parentName: profile.parentName,
+      level: input.level,
+    },
+    answers: input.answers,
+  };
+}
+
+export async function getSubmissionForPhone(
+  id: string,
+  phone: string,
+): Promise<StoredSubmission | null> {
+  const rows = await sql<SubmissionRow>(
+    `select id, phone, level, level_label, answers_json, answered_count, total, created_at
+     from baseline_submissions
+     where id = $1 and phone = $2`,
+    [id, phone],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  const profile = await getProfile(phone);
+  if (!profile) return null;
+  let answers: BaselineAnswer[] = [];
+  try {
+    answers = JSON.parse(row.answers_json) as BaselineAnswer[];
+  } catch {
+    answers = [];
+  }
+  return {
+    id: row.id,
+    phone: row.phone,
+    level: row.level as BaselineLevelId,
+    levelLabel: row.level_label,
+    answeredCount: row.answered_count,
+    total: row.total,
+    createdAt:
+      typeof row.created_at === "string"
+        ? row.created_at
+        : row.created_at.toISOString(),
+    student: {
+      name: profile.name,
+      className: profile.className,
+      school: profile.school,
+      phone: profile.phone,
+      parentName: profile.parentName,
+      level: row.level as BaselineLevelId,
+    },
+    answers,
+  };
+}

@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  useEffect,
   useMemo,
   useState,
   type FormEvent,
@@ -9,7 +11,6 @@ import {
 } from "react";
 import {
   baselineLevels,
-  createSubmissionId,
   dualParts,
   emptyAnswers,
   formatResponse,
@@ -17,32 +18,32 @@ import {
   getQuestions,
   isAnswered,
   joinDual,
-  saveSubmission,
   type BaselineLevelId,
   type BaselineQuestion,
-  type BaselineStudent,
+  type LearnerProfile,
+  type SubmissionSummary,
 } from "@/lib/baselineTest";
 
-type Step = "register" | "test";
+type Step = "login" | "details" | "hub" | "test";
 
-const emptyStudent: BaselineStudent = {
-  name: "",
-  className: "",
-  school: "",
-  phone: "",
-  parentName: "",
-  level: "",
-};
+const PHONE_KEY = "gems-baseline-phone";
 
 export function BaselineTestFlow() {
   const router = useRouter();
-  const [step, setStep] = useState<Step>("register");
-  const [student, setStudent] = useState<BaselineStudent>(emptyStudent);
+  const [step, setStep] = useState<Step>("login");
+  const [phone, setPhone] = useState("");
+  const [profile, setProfile] = useState<LearnerProfile | null>(null);
+  const [submissions, setSubmissions] = useState<SubmissionSummary[]>([]);
+  const [name, setName] = useState("");
+  const [className, setClassName] = useState("");
+  const [school, setSchool] = useState("");
+  const [parentName, setParentName] = useState("");
+  const [level, setLevel] = useState<BaselineLevelId | "">("");
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [booting, setBooting] = useState(true);
 
-  const level = student.level as BaselineLevelId | "";
   const questions = useMemo(
     () => (level ? getQuestions(level) : []),
     [level],
@@ -56,102 +57,243 @@ export function BaselineTestFlow() {
     [answers, questions],
   );
 
-  function updateStudent<K extends keyof BaselineStudent>(
-    key: K,
-    value: BaselineStudent[K],
-  ) {
-    setStudent((prev) => ({ ...prev, [key]: value }));
-  }
+  useEffect(() => {
+    const saved = window.localStorage.getItem(PHONE_KEY) ?? "";
+    if (!saved) {
+      setBooting(false);
+      return;
+    }
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/baseline/profile?phone=${encodeURIComponent(saved)}`,
+        );
+        if (!res.ok) {
+          window.localStorage.removeItem(PHONE_KEY);
+          setBooting(false);
+          return;
+        }
+        const data = (await res.json()) as {
+          profile: LearnerProfile;
+          submissions: SubmissionSummary[];
+        };
+        setPhone(data.profile.phone);
+        setProfile(data.profile);
+        setSubmissions(data.submissions);
+        setName(data.profile.name);
+        setClassName(data.profile.className);
+        setSchool(data.profile.school);
+        setParentName(data.profile.parentName);
+        setStep(data.profile.profileComplete ? "hub" : "details");
+      } catch {
+        window.localStorage.removeItem(PHONE_KEY);
+      } finally {
+        setBooting(false);
+      }
+    })();
+  }, []);
 
-  function setAnswer(questionId: string, value: string) {
-    setAnswers((prev) => ({ ...prev, [questionId]: value }));
-  }
-
-  function onRegister(e: FormEvent<HTMLFormElement>) {
+  async function onLogin(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
-    const name = student.name.trim();
-    const className = student.className.trim();
-    const school = student.school.trim();
-    const phone = student.phone.trim();
-    const parentName = student.parentName.trim();
-    const picked = student.level;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/baseline/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        profile?: LearnerProfile;
+      };
+      if (!res.ok || !data.profile) {
+        setError(data.error || "Login failed.");
+        return;
+      }
+      window.localStorage.setItem(PHONE_KEY, data.profile.phone);
+      setPhone(data.profile.phone);
+      setProfile(data.profile);
+      setName(data.profile.name);
+      setClassName(data.profile.className);
+      setSchool(data.profile.school);
+      setParentName(data.profile.parentName);
+      if (data.profile.profileComplete) {
+        const full = await fetch(
+          `/api/baseline/profile?phone=${encodeURIComponent(data.profile.phone)}`,
+        );
+        if (full.ok) {
+          const body = (await full.json()) as {
+            submissions: SubmissionSummary[];
+          };
+          setSubmissions(body.submissions);
+        }
+        setStep("hub");
+      } else {
+        setStep("details");
+      }
+    } catch {
+      setError("Network error. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
-    if (!name || !className || !school || !phone || !parentName || !picked) {
-      setError(
-        "Please fill every field and choose Beginner, Elementary, or Standard. / అన్ని ఫీల్డ్‌లు నింపి Beginner / Elementary / Standard ఎంచుకోండి.",
-      );
+  async function onSaveDetails(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      const res = await fetch("/api/baseline/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone,
+          name,
+          className,
+          school,
+          parentName,
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        profile?: LearnerProfile;
+      };
+      if (!res.ok || !data.profile) {
+        setError(data.error || "Could not save details.");
+        return;
+      }
+      setProfile(data.profile);
+      setStep("hub");
+    } catch {
+      setError("Network error. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function startTest(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError("");
+    if (!level) {
+      setError("Choose Beginner, Elementary, or Standard.");
       return;
     }
-
-    const digits = phone.replace(/\D/g, "");
-    if (digits.length < 10) {
-      setError(
-        "Enter a valid phone number (at least 10 digits). / సరైన ఫోన్ నంబర్ ఇవ్వండి.",
-      );
-      return;
-    }
-
-    setStudent({
-      name,
-      className,
-      school,
-      phone,
-      parentName,
-      level: picked,
-    });
-    setAnswers(emptyAnswers(picked));
+    setAnswers(emptyAnswers(level));
     setStep("test");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function onSubmitTest(e: FormEvent<HTMLFormElement>) {
+  async function onSubmitTest(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
-    if (!level) return;
-    setSaving(true);
-
-    if (answeredCount === 0) {
-      setError(
-        "Answer at least one question, then submit. / కనీసం ఒక ప్రశ్నకు సమాధానం ఇచ్చి సమర్పించండి.",
-      );
-      setSaving(false);
-      return;
-    }
-
-    const meta = getLevelMeta(level);
-    const id = createSubmissionId();
-    const submission = {
-      id,
-      createdAt: new Date().toISOString(),
-      level,
-      levelLabel: meta.labelEn,
-      student: { ...student, level },
-      answers: questions.map((question) => ({
+    if (!level || !profile) return;
+    setBusy(true);
+    try {
+      const payload = questions.map((question) => ({
         questionId: question.id,
         number: question.number,
         section: question.section,
         prompt: question.prompt,
         response: formatResponse(question, answers[question.id] ?? ""),
-      })),
-      answeredCount,
-      total,
-    };
-
-    try {
-      saveSubmission(submission);
-      router.push(`/learning/baseline/result?id=${encodeURIComponent(id)}`);
-    } catch {
-      setError(
-        "Could not save your test on this device. Try again. / ఈ పరికరంపై సేవ్ కాలేదు. మళ్లీ ప్రయత్నించండి.",
+      }));
+      const res = await fetch("/api/baseline/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone,
+          level,
+          answers: payload,
+          answeredCount,
+          total,
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        submission?: { id: string };
+      };
+      if (!res.ok || !data.submission) {
+        setError(data.error || "Could not save the test.");
+        return;
+      }
+      router.push(
+        `/learning/baseline/result?id=${encodeURIComponent(data.submission.id)}&phone=${encodeURIComponent(phone)}`,
       );
-      setSaving(false);
+    } catch {
+      setError("Network error while saving. Try again.");
+    } finally {
+      setBusy(false);
     }
   }
 
-  if (step === "register") {
+  function logout() {
+    window.localStorage.removeItem(PHONE_KEY);
+    setPhone("");
+    setProfile(null);
+    setSubmissions([]);
+    setName("");
+    setClassName("");
+    setSchool("");
+    setParentName("");
+    setLevel("");
+    setAnswers({});
+    setStep("login");
+  }
+
+  if (booting) {
     return (
-      <form className="anim-enter mt-8 space-y-4" onSubmit={onRegister} noValidate>
+      <p className="mt-8 text-[#4a6a8a]" role="status">
+        Loading… · లోడ్ అవుతోంది…
+      </p>
+    );
+  }
+
+  if (step === "login") {
+    return (
+      <form className="anim-enter mt-8 space-y-4" onSubmit={onLogin} noValidate>
+        <div className="rounded-2xl border border-[#e0c878]/70 bg-[#fffdf6] p-5 shadow-sm sm:p-6">
+          <p className="font-display text-xs font-bold uppercase tracking-[0.2em] text-[#8f6a1c]">
+            Login · లాగిన్
+          </p>
+          <h2 className="font-display mt-1 text-xl font-bold text-[#0d355f]">
+            Mobile number
+          </h2>
+          <p className="font-telugu text-sm text-[#4a6a8a]">మొబైల్ నంబర్</p>
+          <p className="mt-2 text-sm text-[#3a5a7a]">
+            Enter your mobile number to register or open saved results.
+          </p>
+          <Field
+            labelEn="Mobile number"
+            labelTe="మొబైల్ నంబర్"
+            value={phone}
+            onChange={setPhone}
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="10-digit mobile number"
+            required
+            className="mt-4"
+          />
+          {error ? <ErrorBox message={error} /> : null}
+          <button
+            type="submit"
+            disabled={busy}
+            className="mt-6 w-full rounded-full bg-[#1a4f8a] px-6 py-3 font-display text-base font-extrabold tracking-wide text-white shadow-md disabled:opacity-70 sm:w-auto"
+          >
+            {busy ? "Please wait… · వేచి ఉండండి…" : "Continue · కొనసాగించండి"}
+          </button>
+        </div>
+      </form>
+    );
+  }
+
+  if (step === "details") {
+    return (
+      <form
+        className="anim-enter mt-8 space-y-4"
+        onSubmit={onSaveDetails}
+        noValidate
+      >
         <div className="rounded-2xl border border-[#e0c878]/70 bg-[#fffdf6] p-5 shadow-sm sm:p-6">
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -162,113 +304,184 @@ export function BaselineTestFlow() {
                 Student details
               </h2>
               <p className="font-telugu text-sm text-[#4a6a8a]">విద్యార్థి వివరాలు</p>
+              <p className="mt-2 text-sm text-[#3a5a7a]">Mobile · {phone}</p>
             </div>
-            <ScoreBadge answered={null} total={25} />
           </div>
-
-          <fieldset className="mt-5">
-            <legend className="text-sm font-medium text-[#0d355f]">
-              Level <span className="text-[#b01e2e]">*</span>
-              <span className="font-telugu ml-2 font-normal text-[#4a6a8a]">
-                స్థాయి
-              </span>
-            </legend>
-            <div className="mt-2 grid gap-3 sm:grid-cols-3">
-              {baselineLevels.map((item) => {
-                const active = student.level === item.id;
-                return (
-                  <label
-                    key={item.id}
-                    className={`cursor-pointer rounded-2xl border-2 px-4 py-3 transition-colors ${
-                      active
-                        ? "border-[#1a4f8a] bg-[#1a4f8a]/8"
-                        : "border-[#c5d8e8] bg-white hover:border-[#1a4f8a]/50"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="level"
-                      value={item.id}
-                      checked={active}
-                      onChange={() => updateStudent("level", item.id)}
-                      className="sr-only"
-                    />
-                    <span className="font-display block text-base font-bold text-[#0d355f]">
-                      {item.labelEn}
-                    </span>
-                    <span className="font-telugu text-sm text-[#4a6a8a]">
-                      {item.labelTe}
-                    </span>
-                    <span className="mt-1 block text-xs text-[#3a5a7a]">
-                      {item.titleEn}
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
 
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <Field
               labelEn="Name"
               labelTe="పేరు"
-              value={student.name}
-              onChange={(v) => updateStudent("name", v)}
+              value={name}
+              onChange={setName}
               autoComplete="name"
               required
             />
             <Field
               labelEn="Class"
               labelTe="తరగతి"
-              value={student.className}
-              onChange={(v) => updateStudent("className", v)}
+              value={className}
+              onChange={setClassName}
               placeholder="e.g. 7th / Intermediate"
               required
             />
             <Field
               labelEn="School"
               labelTe="పాఠశాల"
-              value={student.school}
-              onChange={(v) => updateStudent("school", v)}
-              required
-            />
-            <Field
-              labelEn="Phone"
-              labelTe="ఫోన్"
-              value={student.phone}
-              onChange={(v) => updateStudent("phone", v)}
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
+              value={school}
+              onChange={setSchool}
               required
             />
             <Field
               labelEn="Father / Mother Name"
               labelTe="తండ్రి / తల్లి పేరు"
-              value={student.parentName}
-              onChange={(v) => updateStudent("parentName", v)}
+              value={parentName}
+              onChange={setParentName}
               className="sm:col-span-2"
               required
             />
           </div>
 
-          {error ? (
-            <p
-              className="mt-4 rounded-lg bg-[#b01e2e]/10 px-3 py-2 text-sm text-[#b01e2e]"
-              role="alert"
-            >
-              {error}
-            </p>
-          ) : null}
+          {error ? <ErrorBox message={error} /> : null}
 
-          <button
-            type="submit"
-            className="mt-6 w-full rounded-full bg-[#1a4f8a] px-6 py-3 font-display text-base font-extrabold tracking-wide text-white shadow-md transition-transform hover:-translate-y-0.5 sm:w-auto"
-          >
-            Start baseline test · పరీక్ష ప్రారంభించండి
-          </button>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button
+              type="submit"
+              disabled={busy}
+              className="rounded-full bg-[#1e7a3a] px-6 py-3 font-display text-base font-extrabold tracking-wide text-white shadow-md disabled:opacity-70"
+            >
+              {busy
+                ? "Saving… · సేవ్ అవుతోంది…"
+                : "Save details · వివరాలు సేవ్ చేయండి"}
+            </button>
+            <button
+              type="button"
+              onClick={logout}
+              className="rounded-full border border-[#1a4f8a]/30 bg-white px-5 py-3 text-sm font-semibold text-[#1a4f8a]"
+            >
+              Use another number
+            </button>
+          </div>
         </div>
       </form>
+    );
+  }
+
+  if (step === "hub" && profile) {
+    return (
+      <div className="anim-enter mt-8 space-y-5">
+        <div className="rounded-2xl border border-[#c5d8e8] bg-white/80 p-5 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="font-display text-xs font-bold uppercase tracking-[0.2em] text-[#1a4f8a]">
+                Ready · సిద్ధం
+              </p>
+              <h2 className="font-display mt-1 text-xl font-bold text-[#0d355f]">
+                {profile.name}
+              </h2>
+              <p className="mt-1 text-sm text-[#3a5a7a]">
+                Class {profile.className} · {profile.school}
+              </p>
+              <p className="text-sm text-[#4a6a8a]">Mobile · {profile.phone}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setStep("details");
+                  setError("");
+                }}
+                className="rounded-full border border-[#1a4f8a]/30 bg-white px-4 py-2 text-sm font-semibold text-[#1a4f8a]"
+              >
+                Edit details
+              </button>
+              <button
+                type="button"
+                onClick={logout}
+                className="rounded-full border border-[#b01e2e]/30 bg-white px-4 py-2 text-sm font-semibold text-[#b01e2e]"
+              >
+                Log out
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <form
+          className="rounded-2xl border border-[#e0c878]/70 bg-[#fffdf6] p-5 shadow-sm"
+          onSubmit={startTest}
+          noValidate
+        >
+          <h3 className="font-display text-lg font-bold text-[#0d355f]">
+            Take a baseline test
+          </h3>
+          <p className="font-telugu text-sm text-[#4a6a8a]">
+            ఏ స్థాయి పరీక్షైనా ఎంచుకోండి
+          </p>
+          <label className="mt-4 block text-sm font-medium text-[#0d355f]">
+            Level <span className="text-[#b01e2e]">*</span>
+            <span className="font-telugu ml-2 font-normal text-[#4a6a8a]">
+              స్థాయి
+            </span>
+            <select
+              value={level}
+              onChange={(e) =>
+                setLevel(e.target.value as BaselineLevelId | "")
+              }
+              required
+              className="mt-1 w-full rounded-xl border border-[#c5d8e8] bg-white px-3 py-2.5 text-base text-[#1a2a3a] outline-none focus:border-[#1e7a3a]"
+            >
+              <option value="">Select level…</option>
+              {baselineLevels.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.labelEn} — {item.titleEn}
+                </option>
+              ))}
+            </select>
+          </label>
+          {error ? <ErrorBox message={error} /> : null}
+          <button
+            type="submit"
+            className="mt-5 rounded-full bg-[#1a4f8a] px-6 py-3 font-display text-base font-extrabold tracking-wide text-white shadow-md"
+          >
+            Start test · పరీక్ష ప్రారంభించండి
+          </button>
+        </form>
+
+        <section className="rounded-2xl border border-[#c5d8e8] bg-white/80 p-5 shadow-sm">
+          <h3 className="font-display text-lg font-bold text-[#0d355f]">
+            Saved results
+          </h3>
+          <p className="font-telugu text-sm text-[#4a6a8a]">సేవ్ చేసిన ఫలితాలు</p>
+          {submissions.length === 0 ? (
+            <p className="mt-3 text-sm text-[#4a6a8a]">
+              No tests saved yet. Take a test to preview results here anytime.
+            </p>
+          ) : (
+            <ul className="mt-4 space-y-2">
+              {submissions.map((item) => (
+                <li key={item.id}>
+                  <Link
+                    href={`/learning/baseline/result?id=${encodeURIComponent(item.id)}&phone=${encodeURIComponent(phone)}`}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#c5d8e8] bg-[#fffdf6] px-4 py-3 transition-transform hover:-translate-y-0.5"
+                  >
+                    <span>
+                      <span className="font-display font-semibold text-[#0d355f]">
+                        {item.levelLabel}
+                      </span>
+                      <span className="ml-2 text-sm text-[#4a6a8a]">
+                        {item.answeredCount}/{item.total}
+                      </span>
+                    </span>
+                    <span className="text-xs text-[#6a8098]">
+                      {new Date(item.createdAt).toLocaleString()}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     );
   }
 
@@ -281,7 +494,7 @@ export function BaselineTestFlow() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="font-display text-xs font-bold uppercase tracking-[0.2em] text-[#1a4f8a]">
-              Step 2 · దశ 2 · {meta.labelEn}
+              Test · {meta.labelEn}
             </p>
             <h2 className="font-display mt-1 text-xl font-bold text-[#0d355f]">
               {level === "beginner"
@@ -290,15 +503,8 @@ export function BaselineTestFlow() {
                   ? "Learner’s Initial Status"
                   : "Learner’s Details"}
             </h2>
-            <p className="font-telugu text-sm text-[#4a6a8a]">
-              {level === "beginner"
-                ? "ప్రతి వాక్యాన్ని సరిగ్గా రాయండి"
-                : level === "elementary"
-                  ? "నేర్చుకునేవారి ప్రారంభ స్థితి"
-                  : "నేర్చుకునేవారి వివరాలు"}
-            </p>
             <p className="mt-2 text-sm text-[#3a5a7a]">
-              {student.name} · Class {student.className} · {student.school}
+              {profile?.name} · Class {profile?.className} · {profile?.school}
             </p>
           </div>
           <ScoreBadge answered={answeredCount} total={total} />
@@ -306,13 +512,13 @@ export function BaselineTestFlow() {
         <button
           type="button"
           onClick={() => {
-            setStep("register");
+            setStep("hub");
             setError("");
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}
           className="mt-3 text-sm font-semibold text-[#1a4f8a] underline-offset-2 hover:underline"
         >
-          ← Edit student details · వివరాలు మార్చండి
+          ← Back to tests · వెనుకకు
         </button>
       </div>
 
@@ -331,7 +537,9 @@ export function BaselineTestFlow() {
               <QuestionCard
                 question={question}
                 value={answers[question.id] ?? ""}
-                onChange={(value) => setAnswer(question.id, value)}
+                onChange={(value) =>
+                  setAnswers((prev) => ({ ...prev, [question.id]: value }))
+                }
                 beginner={level === "beginner"}
               />
             </div>
@@ -339,27 +547,31 @@ export function BaselineTestFlow() {
         })}
       </div>
 
-      {error ? (
-        <p
-          className="rounded-lg bg-[#b01e2e]/10 px-3 py-2 text-sm text-[#b01e2e]"
-          role="alert"
-        >
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorBox message={error} /> : null}
 
       <div className="sticky bottom-3 z-20 rounded-2xl border border-[#1a4f8a]/20 bg-white/95 p-3 shadow-lg backdrop-blur-sm sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none sm:backdrop-blur-none">
         <button
           type="submit"
-          disabled={saving}
-          className="w-full rounded-full bg-[#1e7a3a] px-6 py-3.5 font-display text-base font-extrabold tracking-wide text-white shadow-md transition-transform hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-70 sm:w-auto"
+          disabled={busy}
+          className="w-full rounded-full bg-[#1e7a3a] px-6 py-3.5 font-display text-base font-extrabold tracking-wide text-white shadow-md disabled:cursor-wait disabled:opacity-70 sm:w-auto"
         >
-          {saving
+          {busy
             ? "Saving… · సేవ్ అవుతోంది…"
-            : "Submit & preview result · సమర్పించి ఫలితం చూడండి"}
+            : "Save & preview result · సేవ్ చేసి ఫలితం చూడండి"}
         </button>
       </div>
     </form>
+  );
+}
+
+function ErrorBox({ message }: { message: string }) {
+  return (
+    <p
+      className="mt-4 rounded-lg bg-[#b01e2e]/10 px-3 py-2 text-sm text-[#b01e2e]"
+      role="alert"
+    >
+      {message}
+    </p>
   );
 }
 

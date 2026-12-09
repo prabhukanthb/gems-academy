@@ -8,7 +8,7 @@ Bilingual English–Telugu website for GEMS Academy, built from the provided nav
 - Hub path chooser: **Learning @ GEMS**, **Earning @ GEMS**, **Home Screen**
 - Learning path: course levels (Pre-Beginner → Professional), sample topics, handwriting, family English, fees, and pay
 - Earning path: elongated honeycomb bars for tuition, home tutors, earn-back fee, work with GEMS
-- Interactive **Baseline Test**: student details form, 25 sentence corrections, saved result preview (print / WhatsApp)
+- Interactive **Baseline Test**: mobile login, student details, Beginner/Elementary/Standard (level dropdown), server-saved results reopen on login
 - Resources honeycomb grid: track record, concept cards/videos, testimonials, FAQs, demos, comments, contact
 - Every screen shows **English and Telugu** together; honeycomb buttons link between pages
 - Colour samples at `/samples` (default theme: **Blueprint Comb**)
