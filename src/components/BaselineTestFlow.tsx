@@ -35,7 +35,6 @@ export function BaselineTestFlow() {
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
   const [pinConfirm, setPinConfirm] = useState("");
-  const [inviteCode, setInviteCode] = useState("");
   const [pinMode, setPinMode] = useState<PinMode>("login");
   const [profile, setProfile] = useState<LearnerProfile | null>(null);
   const [submissions, setSubmissions] = useState<SubmissionSummary[]>([]);
@@ -166,7 +165,6 @@ export function BaselineTestFlow() {
           phone,
           pin,
           mode: pinMode,
-          inviteCode: pinMode === "register" ? inviteCode : undefined,
         }),
       });
       const data = (await res.json()) as {
@@ -415,21 +413,6 @@ export function BaselineTestFlow() {
                 required
                 className="mt-4"
               />
-              <Field
-                labelEn="Academy invite code"
-                labelTe="అకాడమీ ఇన్వైట్ కోడ్"
-                value={inviteCode}
-                onChange={setInviteCode}
-                type="text"
-                autoComplete="off"
-                placeholder="Code from GEMS"
-                required
-                className="mt-4"
-              />
-              <p className="mt-2 text-xs text-[#4a6a8a]">
-                New learners need the invite code from GEMS before registering
-                this mobile number.
-              </p>
             </>
           ) : null}
           {error ? <ErrorBox message={error} /> : null}

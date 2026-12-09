@@ -98,7 +98,3 @@ export async function withAuthDelay<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-export function getRegisterInviteCode(): string | null {
-  const fromEnv = process.env.BASELINE_INVITE_CODE?.trim() ?? "";
-  return fromEnv || null;
-}
