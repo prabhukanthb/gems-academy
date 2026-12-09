@@ -303,7 +303,6 @@ export function BaselineTestFlow() {
     setPhone("");
     setPin("");
     setPinConfirm("");
-    setInviteCode("");
     setPinMode("login");
     setProfile(null);
     setSubmissions([]);
