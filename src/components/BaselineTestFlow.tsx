@@ -79,7 +79,7 @@ export function BaselineTestFlow() {
 
     if (!name || !className || !school || !phone || !parentName || !picked) {
       setError(
-        "Please fill every field and choose Beginner or Elementary. / అన్ని ఫీల్డ్‌లు నింపి Beginner లేదా Elementary ఎంచుకోండి.",
+        "Please fill every field and choose Beginner, Elementary, or Standard. / అన్ని ఫీల్డ్‌లు నింపి Beginner / Elementary / Standard ఎంచుకోండి.",
       );
       return;
     }
@@ -173,7 +173,7 @@ export function BaselineTestFlow() {
                 స్థాయి
               </span>
             </legend>
-            <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            <div className="mt-2 grid gap-3 sm:grid-cols-3">
               {baselineLevels.map((item) => {
                 const active = student.level === item.id;
                 return (
@@ -286,12 +286,16 @@ export function BaselineTestFlow() {
             <h2 className="font-display mt-1 text-xl font-bold text-[#0d355f]">
               {level === "beginner"
                 ? "Correct each sentence"
-                : "Learner’s Initial Status"}
+                : level === "elementary"
+                  ? "Learner’s Initial Status"
+                  : "Learner’s Details"}
             </h2>
             <p className="font-telugu text-sm text-[#4a6a8a]">
               {level === "beginner"
                 ? "ప్రతి వాక్యాన్ని సరిగ్గా రాయండి"
-                : "నేర్చుకునేవారి ప్రారంభ స్థితి"}
+                : level === "elementary"
+                  ? "నేర్చుకునేవారి ప్రారంభ స్థితి"
+                  : "నేర్చుకునేవారి వివరాలు"}
             </p>
             <p className="mt-2 text-sm text-[#3a5a7a]">
               {student.name} · Class {student.className} · {student.school}
@@ -393,6 +397,20 @@ function QuestionCard({
                 ? "Write the corrected sentence here…"
                 : "Type your answer…"
             }
+            autoComplete="off"
+          />
+        </label>
+      ) : null}
+
+      {question.kind === "textarea" ? (
+        <label className="mt-3 block text-sm text-[#4a6a8a]">
+          Ans · సమాధానం
+          <textarea
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            rows={6}
+            className="mt-1 w-full rounded-xl border border-[#c5d8e8] bg-[#fffdf6] px-3 py-2.5 text-base leading-relaxed text-[#1a2a3a] outline-none focus:border-[#1e7a3a]"
+            placeholder="Write your answer here…"
             autoComplete="off"
           />
         </label>

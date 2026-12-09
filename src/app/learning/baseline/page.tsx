@@ -15,14 +15,15 @@ export default function BaselinePage() {
         {ui.baselineTests.te}
       </p>
       <p className="anim-enter-delay-1 mt-3 max-w-xl text-[#1a2a3a]">
-        Choose <strong>Beginner</strong> or <strong>Elementary</strong>, fill
-        your details, then take the matching paper. Beginner corrects 25
-        sentences; Elementary completes Learner&apos;s Initial Status. Answers
-        save on this device for preview.
+        Choose <strong>Beginner</strong>, <strong>Elementary</strong>, or{" "}
+        <strong>Standard</strong>, fill your details, then take the matching
+        paper. Beginner corrects 25 sentences; Elementary completes
+        Learner&apos;s Initial Status; Standard answers Learner&apos;s Details.
+        Answers save on this device for preview.
       </p>
       <p className="font-telugu text-sm text-[#4a6a8a]">
-        Beginner లేదా Elementary ఎంచుకుని వివరాలు నింపి పరీక్ష రాయండి. ఫలితం
-        చూడటానికి సమాధానాలు ఈ పరికరంపై సేవ్ అవుతాయి.
+        Beginner / Elementary / Standard ఎంచుకుని వివరాలు నింపి పరీక్ష రాయండి.
+        ఫలితం చూడటానికి సమాధానాలు ఈ పరికరంపై సేవ్ అవుతాయి.
       </p>
 
       <BaselineTestFlow />

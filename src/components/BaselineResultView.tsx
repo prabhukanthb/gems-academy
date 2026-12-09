@@ -63,7 +63,9 @@ export function BaselineResultView() {
   const title =
     level === "elementary"
       ? "LEARNER’S INITIAL STATUS · RESULT"
-      : "BASE LINE TEST · RESULT";
+      : level === "standard"
+        ? "BASE LINE TEST FOR STANDARD · RESULT"
+        : "BASE LINE TEST · RESULT";
 
   function shareWhatsApp() {
     const lines = [

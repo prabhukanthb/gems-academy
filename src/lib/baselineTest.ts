@@ -1,4 +1,4 @@
-export type BaselineLevelId = "beginner" | "elementary";
+export type BaselineLevelId = "beginner" | "elementary" | "standard";
 
 export type BaselineStudent = {
   name: string;
@@ -28,7 +28,7 @@ export type BaselineSubmission = {
   total: number;
 };
 
-export type QuestionKind = "text" | "dual" | "choice" | "yesno";
+export type QuestionKind = "text" | "textarea" | "dual" | "choice" | "yesno";
 
 export type BaselineQuestion = {
   id: string;
@@ -60,6 +60,13 @@ export const baselineLevels: {
     labelTe: "ఎలిమెంటరీ",
     titleEn: "Learner's Initial Status",
     titleTe: "నేర్చుకునేవారి ప్రారంభ స్థితి",
+  },
+  {
+    id: "standard",
+    labelEn: "Standard",
+    labelTe: "స్టాండర్డ్",
+    titleEn: "Base line Test for Standard",
+    titleTe: "స్టాండర్డ్ బేస్ లైన్ పరీక్ష",
   },
 ];
 
@@ -299,9 +306,60 @@ export const elementaryQuestions: BaselineQuestion[] = [
   },
 ];
 
+/** Standard paper: GEMS — Learner's Details / Base line Test for Standard. */
+export const standardQuestions: BaselineQuestion[] = [
+  {
+    id: "std-1",
+    number: 1,
+    section: "Learner's Details",
+    prompt: "Your School, Junior College highlights",
+    kind: "textarea",
+  },
+  {
+    id: "std-2",
+    number: 2,
+    section: "Learner's Details",
+    prompt: "Your experiences in this college",
+    kind: "textarea",
+  },
+  {
+    id: "std-3",
+    number: 3,
+    section: "Learner's Details",
+    prompt:
+      "Qualifications, Knowledge and Skills that are required for reaching your goal",
+    kind: "textarea",
+  },
+  {
+    id: "std-4",
+    number: 4,
+    section: "Learner's Details",
+    prompt:
+      "Knowledge and Skills that you already have for reaching your goal",
+    kind: "textarea",
+  },
+  {
+    id: "std-5",
+    number: 5,
+    section: "Learner's Details",
+    prompt:
+      "Knowledge and Skills that you have to acquire for reaching your goal",
+    kind: "textarea",
+  },
+  {
+    id: "std-6",
+    number: 6,
+    section: "Learner's Details",
+    prompt:
+      "Do you have a clear idea where and from whom you can get these required skills for reaching your goal?",
+    kind: "textarea",
+  },
+];
+
 export const questionsByLevel: Record<BaselineLevelId, BaselineQuestion[]> = {
   beginner: beginnerQuestions,
   elementary: elementaryQuestions,
+  standard: standardQuestions,
 };
 
 export const BASELINE_STORAGE_KEY = "gems-baseline-submissions";
