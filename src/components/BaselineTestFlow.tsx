@@ -100,7 +100,6 @@ export function BaselineTestFlow() {
     setSchool(next.school);
     setParentName(next.parentName);
     setPin("");
-    setPinConfirm("");
     if (next.profileComplete) {
       const full = await fetch("/api/baseline/profile", {
         credentials: "same-origin",
