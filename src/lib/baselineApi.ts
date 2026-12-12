@@ -7,6 +7,7 @@ import {
   type StoredSubmission,
   type SubmissionSummary,
 } from "@/lib/baselineTest";
+import { hashPin, verifyPin } from "@/lib/baselinePin";
 import { sql } from "@/lib/db";
 
 export type {
@@ -150,28 +151,49 @@ export async function assertSubmissionCapacity(): Promise<void> {
   }
 }
 
-/** Open an existing learner, or create one when under the hourly signup cap. */
-export async function loginOrRegisterByPhone(
+/**
+ * Sign in with mobile + PIN. New numbers create an account (under the hourly
+ * signup cap). Numbers that existed before PIN was required set a PIN once.
+ */
+export async function loginOrRegisterWithPin(
   phone: string,
+  pin: string,
 ): Promise<LearnerProfile> {
-  const existing = await getProfile(phone);
-  if (existing) {
-    await sql(
-      `update baseline_learners set updated_at = now() where phone = $1`,
-      [phone],
-    );
-    return existing;
-  }
-  await assertSignupCapacity();
-  await sql(
-    `insert into baseline_learners (phone, updated_at)
-     values ($1, now())
-     on conflict (phone) do nothing`,
+  const rows = await sql<LearnerRow>(
+    `select phone, name, class_name, school, parent_name, profile_complete, pin_hash
+     from baseline_learners where phone = $1`,
     [phone],
   );
-  const profile = await getProfile(phone);
-  if (!profile) throw new Error("Could not open this mobile number.");
-  return profile;
+  const row = rows[0];
+
+  if (!row) {
+    await assertSignupCapacity();
+    const pinHash = hashPin(pin);
+    await sql(
+      `insert into baseline_learners (phone, pin_hash, updated_at)
+       values ($1, $2, now())`,
+      [phone, pinHash],
+    );
+    const created = await getProfile(phone);
+    if (!created) throw new Error("Could not create account.");
+    return created;
+  }
+
+  if (!row.pin_hash) {
+    const pinHash = hashPin(pin);
+    await sql(
+      `update baseline_learners
+       set pin_hash = $2, updated_at = now()
+       where phone = $1 and pin_hash is null`,
+      [phone, pinHash],
+    );
+    return mapLearner(row);
+  }
+
+  if (!verifyPin(pin, row.pin_hash)) {
+    throw new Error("Invalid mobile number or PIN.");
+  }
+  return mapLearner(row);
 }
 
 export async function saveProfile(input: {

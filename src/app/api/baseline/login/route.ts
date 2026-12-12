@@ -1,9 +1,10 @@
 import {
   assertSameOriginWrite,
-  loginOrRegisterByPhone,
+  loginOrRegisterWithPin,
   normalizePhone,
   readLimitedJson,
 } from "@/lib/baselineApi";
+import { normalizePin } from "@/lib/baselinePin";
 import {
   createSession,
   sessionCookieHeader,
@@ -17,29 +18,37 @@ import {
 
 type Body = {
   phone?: string;
+  pin?: string;
 };
 
 export async function POST(request: Request) {
   const blocked = assertSameOriginWrite(request);
   if (blocked) return blocked;
 
-  const parsed = await readLimitedJson(request, 2_048);
+  const parsed = await readLimitedJson(request, 4_096);
   if (!parsed.ok) return parsed.response;
   const body = parsed.value as Body;
 
   const phone = normalizePhone(String(body.phone ?? ""));
+  const pin = normalizePin(String(body.pin ?? ""));
+
   if (!phone) {
     return Response.json(
       { error: "Enter a valid 10-digit mobile number." },
       { status: 400 },
     );
   }
+  if (!pin) {
+    return Response.json({ error: "Enter a 6-digit PIN." }, { status: 400 });
+  }
 
   const locked = await assertNotLocked(phone);
   if (locked) return locked;
 
   try {
-    const profile = await withAuthDelay(() => loginOrRegisterByPhone(phone));
+    const profile = await withAuthDelay(() =>
+      loginOrRegisterWithPin(phone, pin),
+    );
     await clearAuthFailures(phone);
     const token = await createSession(phone);
     return new Response(JSON.stringify({ profile }), {
@@ -53,10 +62,13 @@ export async function POST(request: Request) {
   } catch (error) {
     await recordAuthFailure(phone);
     const message =
-      error instanceof Error ? error.message : "Could not sign in. Try again.";
-    const status = message.includes("busy") || message.includes("Too many")
-      ? 429
-      : 500;
+      error instanceof Error ? error.message : "Login failed. Try again.";
+    const status =
+      message.includes("Invalid")
+        ? 401
+        : message.includes("busy") || message.includes("Too many")
+          ? 429
+          : 500;
     if (status === 500) console.error("baseline login failed", error);
     return Response.json({ error: message }, { status });
   }

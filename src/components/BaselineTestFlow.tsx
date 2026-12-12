@@ -24,7 +24,7 @@ import {
   type SubmissionSummary,
 } from "@/lib/baselineTest";
 
-type Step = "login" | "details" | "hub" | "test";
+type Step = "login" | "pin" | "details" | "hub" | "test";
 
 const PHONE_KEY = "gems-baseline-phone";
 
@@ -32,6 +32,7 @@ export function BaselineTestFlow() {
   const router = useRouter();
   const [step, setStep] = useState<Step>("login");
   const [phone, setPhone] = useState("");
+  const [pin, setPin] = useState("");
   const [profile, setProfile] = useState<LearnerProfile | null>(null);
   const [submissions, setSubmissions] = useState<SubmissionSummary[]>([]);
   const [name, setName] = useState("");
@@ -96,6 +97,7 @@ export function BaselineTestFlow() {
     setClassName(next.className);
     setSchool(next.school);
     setParentName(next.parentName);
+    setPin("");
     if (next.profileComplete) {
       const full = await fetch("/api/baseline/profile", {
         credentials: "same-origin",
@@ -115,13 +117,20 @@ export function BaselineTestFlow() {
   async function onLookupPhone(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
+    setPin("");
+    setStep("pin");
+  }
+
+  async function onSubmitPin(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError("");
     setBusy(true);
     try {
       const res = await fetch("/api/baseline/login", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone }),
+        body: JSON.stringify({ phone, pin }),
       });
       const data = (await res.json()) as {
         error?: string;
@@ -257,6 +266,7 @@ export function BaselineTestFlow() {
     }
     window.localStorage.removeItem(PHONE_KEY);
     setPhone("");
+    setPin("");
     setProfile(null);
     setSubmissions([]);
     setName("");
@@ -292,8 +302,8 @@ export function BaselineTestFlow() {
           </h2>
           <p className="font-telugu text-sm text-[#4a6a8a]">మొబైల్ నంబర్</p>
           <p className="mt-2 text-sm text-[#3a5a7a]">
-            Enter your mobile number to open saved results or continue the
-            baseline test.
+            Enter your mobile number, then your 6-digit PIN to open saved
+            results or continue the baseline test.
           </p>
           <Field
             labelEn="Mobile number"
@@ -315,6 +325,64 @@ export function BaselineTestFlow() {
           >
             {busy ? "Please wait… · వేచి ఉండండి…" : "Continue · కొనసాగించండి"}
           </button>
+        </div>
+      </form>
+    );
+  }
+
+  if (step === "pin") {
+    return (
+      <form
+        className="anim-enter mt-8 space-y-4"
+        onSubmit={onSubmitPin}
+        noValidate
+      >
+        <div className="rounded-2xl border border-[#e0c878]/70 bg-[#fffdf6] p-5 shadow-sm sm:p-6">
+          <p className="font-display text-xs font-bold uppercase tracking-[0.2em] text-[#8f6a1c]">
+            Security · భద్రత
+          </p>
+          <h2 className="font-display mt-1 text-xl font-bold text-[#0d355f]">
+            Enter your PIN
+          </h2>
+          <p className="font-telugu text-sm text-[#4a6a8a]">మీ PIN ఇవ్వండి</p>
+          <p className="mt-2 text-sm text-[#3a5a7a]">Mobile · {phone}</p>
+          <Field
+            labelEn="PIN"
+            labelTe="PIN"
+            value={pin}
+            onChange={setPin}
+            type="password"
+            inputMode="numeric"
+            autoComplete="current-password"
+            placeholder="6 digits"
+            required
+            className="mt-4"
+          />
+          <p className="mt-2 text-xs text-[#4a6a8a]">
+            New numbers: choose a 6-digit PIN and remember it. Returning
+            learners: enter the same PIN you set before.
+          </p>
+          {error ? <ErrorBox message={error} /> : null}
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button
+              type="submit"
+              disabled={busy}
+              className="rounded-full bg-[#1a4f8a] px-6 py-3 font-display text-base font-extrabold tracking-wide text-white shadow-md disabled:opacity-70"
+            >
+              {busy ? "Please wait… · వేచి ఉండండి…" : "Sign in · సైన్ ఇన్"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStep("login");
+                setError("");
+                setPin("");
+              }}
+              className="rounded-full border border-[#1a4f8a]/30 bg-white px-5 py-3 text-sm font-semibold text-[#1a4f8a]"
+            >
+              Change number
+            </button>
+          </div>
         </div>
       </form>
     );
