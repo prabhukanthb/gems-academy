@@ -153,6 +153,7 @@ export const sampleLessonPlans: Partial<Record<LevelId, SampleLessonPlan>> = {
     mode: "ticks",
     ticks: [
       "prayer",
+      "pledge",
       "motivational-song",
       "tongue-twister",
       "common-action-words",
@@ -208,9 +209,14 @@ export const topics: {
     id: "pledge",
     title: { en: "Pledge", te: "ప్రతిజ్ఞ" },
     group: "opening",
+    videoSrc: "/topics/pledge.mp4",
+    videoTitle: {
+      en: "Indian National Pledge",
+      te: "భారత జాతీయ ప్రతిజ్ఞ",
+    },
     body: {
-      en: "Students recite a learning pledge: speak clearly, listen kindly, and practise English every day.",
-      te: "విద్యార్థులు నేర్చుకునే ప్రతిజ్ఞ చేస్తారు: స్పష్టంగా మాట్లాడండి, దయతో వినండి, ప్రతిరోజూ ఇంగ్లీష్ అభ్యసించండి.",
+      en: "Students recite the Indian National Pledge with hand on heart — love of country, respect for elders, and kindness to all.",
+      te: "విద్యార్థులు చేతిని గుండెపై ఉంచి భారత జాతీయ ప్రతిజ్ఞ చేస్తారు — దేశప్రేమ, పెద్దల పట్ల గౌరవం, అందరి పట్ల దయ.",
     },
   },
   {
