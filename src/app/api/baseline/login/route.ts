@@ -2,6 +2,7 @@ import {
   assertSameOriginWrite,
   loginWithPin,
   normalizePhone,
+  readLimitedJson,
   registerWithPin,
 } from "@/lib/baselineApi";
 import { normalizePin } from "@/lib/baselinePin";
@@ -12,7 +13,6 @@ import {
 import {
   assertNotLocked,
   clearAuthFailures,
-  clientIp,
   recordAuthFailure,
   withAuthDelay,
 } from "@/lib/baselineThrottle";
@@ -27,17 +27,13 @@ export async function POST(request: Request) {
   const blocked = assertSameOriginWrite(request);
   if (blocked) return blocked;
 
-  let body: Body;
-  try {
-    body = (await request.json()) as Body;
-  } catch {
-    return Response.json({ error: "Invalid JSON" }, { status: 400 });
-  }
+  const parsed = await readLimitedJson(request, 4_096);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.value as Body;
 
   const phone = normalizePhone(String(body.phone ?? ""));
   const pin = normalizePin(String(body.pin ?? ""));
   const mode = body.mode === "register" ? "register" : "login";
-  const ip = clientIp(request);
 
   if (!phone) {
     return Response.json(
@@ -52,7 +48,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const locked = await assertNotLocked(phone, ip);
+  const locked = await assertNotLocked(phone);
   if (locked) return locked;
 
   try {
@@ -63,7 +59,7 @@ export async function POST(request: Request) {
       return loginWithPin(phone, pin);
     });
 
-    await clearAuthFailures(phone, ip);
+    await clearAuthFailures(phone);
     const token = await createSession(phone);
     return new Response(JSON.stringify({ profile }), {
       status: 200,
@@ -74,7 +70,7 @@ export async function POST(request: Request) {
       },
     });
   } catch (error) {
-    await recordAuthFailure(phone, ip);
+    await recordAuthFailure(phone);
     const message =
       error instanceof Error ? error.message : "Login failed. Try again.";
     const status =

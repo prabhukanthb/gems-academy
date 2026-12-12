@@ -1,7 +1,9 @@
 import {
   assertSameOriginWrite,
+  clampProfileField,
   getProfile,
   listSubmissions,
+  readLimitedJson,
   saveProfile,
 } from "@/lib/baselineApi";
 import { getSessionPhone, unauthorized } from "@/lib/baselineSession";
@@ -27,26 +29,26 @@ export async function POST(request: Request) {
   const phone = await getSessionPhone(request);
   if (!phone) return unauthorized();
 
-  let body: {
+  const parsed = await readLimitedJson(request, 8_192);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.value as {
     name?: string;
     className?: string;
     school?: string;
     parentName?: string;
   };
-  try {
-    body = (await request.json()) as typeof body;
-  } catch {
-    return Response.json({ error: "Invalid JSON" }, { status: 400 });
-  }
 
-  const name = String(body.name ?? "").trim();
-  const className = String(body.className ?? "").trim();
-  const school = String(body.school ?? "").trim();
-  const parentName = String(body.parentName ?? "").trim();
+  const name = clampProfileField(String(body.name ?? ""));
+  const className = clampProfileField(String(body.className ?? ""));
+  const school = clampProfileField(String(body.school ?? ""));
+  const parentName = clampProfileField(String(body.parentName ?? ""));
 
   if (!name || !className || !school || !parentName) {
     return Response.json(
-      { error: "Please fill every student detail field." },
+      {
+        error:
+          "Please fill every student detail field (each under 120 characters).",
+      },
       { status: 400 },
     );
   }

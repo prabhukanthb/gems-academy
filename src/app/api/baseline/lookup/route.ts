@@ -2,10 +2,10 @@ import {
   assertSameOriginWrite,
   lookupPhone,
   normalizePhone,
+  readLimitedJson,
 } from "@/lib/baselineApi";
 import {
   assertNotLocked,
-  clientIp,
   withAuthDelay,
 } from "@/lib/baselineThrottle";
 
@@ -13,12 +13,9 @@ export async function POST(request: Request) {
   const blocked = assertSameOriginWrite(request);
   if (blocked) return blocked;
 
-  let body: { phone?: string };
-  try {
-    body = (await request.json()) as { phone?: string };
-  } catch {
-    return Response.json({ error: "Invalid JSON" }, { status: 400 });
-  }
+  const parsed = await readLimitedJson(request, 2_048);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.value as { phone?: string };
 
   const phone = normalizePhone(String(body.phone ?? ""));
   if (!phone) {
@@ -28,8 +25,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const ip = clientIp(request);
-  const locked = await assertNotLocked(phone, ip);
+  const locked = await assertNotLocked(phone);
   if (locked) return locked;
 
   try {

@@ -45,10 +45,58 @@ export function normalizePhone(input: string): string | null {
 
 export function assertSameOriginWrite(request: Request): Response | null {
   const site = request.headers.get("sec-fetch-site");
-  if (site !== null && site !== "same-origin" && site !== "none") {
+  if (site === "same-origin" || site === "none") return null;
+  if (site !== null) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
+  // Older clients may omit Sec-Fetch-Site; require a real Origin then.
+  const origin = request.headers.get("origin");
+  if (!origin || origin === "null") {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
   return null;
+}
+
+const MAX_JSON_BYTES = 48_000;
+const MAX_PROFILE_FIELD = 120;
+const MAX_ANSWER_CHARS = 2_000;
+
+export async function readLimitedJson(
+  request: Request,
+  maxBytes = MAX_JSON_BYTES,
+): Promise<{ ok: true; value: unknown } | { ok: false; response: Response }> {
+  const declared = Number(request.headers.get("content-length") || "0");
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    return {
+      ok: false,
+      response: Response.json({ error: "Request too large." }, { status: 413 }),
+    };
+  }
+  const text = await request.text();
+  if (text.length > maxBytes) {
+    return {
+      ok: false,
+      response: Response.json({ error: "Request too large." }, { status: 413 }),
+    };
+  }
+  try {
+    return { ok: true, value: JSON.parse(text) as unknown };
+  } catch {
+    return {
+      ok: false,
+      response: Response.json({ error: "Invalid JSON" }, { status: 400 }),
+    };
+  }
+}
+
+export function clampProfileField(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > MAX_PROFILE_FIELD) return null;
+  return trimmed;
+}
+
+export function clampAnswerText(value: string): string {
+  return value.slice(0, MAX_ANSWER_CHARS);
 }
 
 function isCompleteFlag(value: LearnerRow["profile_complete"]): boolean {

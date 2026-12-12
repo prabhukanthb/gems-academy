@@ -3,7 +3,7 @@ import { sql } from "@/lib/db";
 
 const MAX_FAILURES = 5;
 const LOCK_MINUTES = 15;
-const MIN_DELAY_MS = 400;
+const MIN_DELAY_MS = 800;
 
 type ThrottleRow = {
   throttle_key: string;
@@ -11,21 +11,13 @@ type ThrottleRow = {
   locked_until: string | Date | null;
 };
 
-function keyFor(phone: string, ip: string): string {
-  return createHash("sha256").update(`${phone}|${ip}`).digest("hex");
+/** Per-account lockout key — never include client-supplied IP headers. */
+function keyForPhone(phone: string): string {
+  return createHash("sha256").update(`phone|${phone}`).digest("hex");
 }
 
-export function clientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0]?.trim() || "unknown";
-  return request.headers.get("x-real-ip")?.trim() || "unknown";
-}
-
-export async function assertNotLocked(
-  phone: string,
-  ip: string,
-): Promise<Response | null> {
-  const throttleKey = keyFor(phone, ip);
+export async function assertNotLocked(phone: string): Promise<Response | null> {
+  const throttleKey = keyForPhone(phone);
   const rows = await sql<ThrottleRow>(
     "select throttle_key, fail_count, locked_until from baseline_auth_throttle where throttle_key = $1",
     [throttleKey],
@@ -48,11 +40,8 @@ export async function assertNotLocked(
   return null;
 }
 
-export async function recordAuthFailure(
-  phone: string,
-  ip: string,
-): Promise<void> {
-  const throttleKey = keyFor(phone, ip);
+export async function recordAuthFailure(phone: string): Promise<void> {
+  const throttleKey = keyForPhone(phone);
   const rows = await sql<ThrottleRow>(
     "select throttle_key, fail_count, locked_until from baseline_auth_throttle where throttle_key = $1",
     [throttleKey],
@@ -74,11 +63,8 @@ export async function recordAuthFailure(
   );
 }
 
-export async function clearAuthFailures(
-  phone: string,
-  ip: string,
-): Promise<void> {
-  const throttleKey = keyFor(phone, ip);
+export async function clearAuthFailures(phone: string): Promise<void> {
+  const throttleKey = keyForPhone(phone);
   await sql("delete from baseline_auth_throttle where throttle_key = $1", [
     throttleKey,
   ]);
@@ -97,4 +83,3 @@ export async function withAuthDelay<T>(work: () => Promise<T>): Promise<T> {
     }
   }
 }
-

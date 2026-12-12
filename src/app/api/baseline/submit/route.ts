@@ -1,12 +1,16 @@
 import {
   assertSameOriginWrite,
+  clampAnswerText,
+  readLimitedJson,
   saveTestSubmission,
 } from "@/lib/baselineApi";
+import { sql } from "@/lib/db";
 import { getSessionPhone, unauthorized } from "@/lib/baselineSession";
 import type { BaselineAnswer, BaselineLevelId } from "@/lib/baselineTest";
 import { getQuestions } from "@/lib/baselineTest";
 
 const LEVELS = new Set(["beginner", "elementary", "standard"]);
+const MAX_SUBMISSIONS_PER_HOUR = 20;
 
 export async function POST(request: Request) {
   const blocked = assertSameOriginWrite(request);
@@ -15,15 +19,25 @@ export async function POST(request: Request) {
   const phone = await getSessionPhone(request);
   if (!phone) return unauthorized();
 
-  let body: {
+  const recent = await sql<{ count: string | number }>(
+    `select count(*)::int as count from baseline_submissions
+     where phone = $1 and created_at > now() - interval '1 hour'`,
+    [phone],
+  );
+  const recentCount = Number(recent[0]?.count ?? 0);
+  if (recentCount >= MAX_SUBMISSIONS_PER_HOUR) {
+    return Response.json(
+      { error: "Too many submissions. Try again later." },
+      { status: 429 },
+    );
+  }
+
+  const parsed = await readLimitedJson(request);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.value as {
     level?: string;
     answers?: BaselineAnswer[];
   };
-  try {
-    body = (await request.json()) as typeof body;
-  } catch {
-    return Response.json({ error: "Invalid JSON" }, { status: 400 });
-  }
 
   const level = String(body.level ?? "") as BaselineLevelId;
   if (!LEVELS.has(level)) {
@@ -39,8 +53,13 @@ export async function POST(request: Request) {
     );
   }
 
-  const answeredCount = answers.filter((a) =>
-    Boolean(a.response?.trim()),
+  const normalized: BaselineAnswer[] = answers.map((a, i) => ({
+    questionId: expected[i]!.id,
+    response: clampAnswerText(String(a?.response ?? "")),
+  }));
+
+  const answeredCount = normalized.filter((a) =>
+    Boolean(a.response.trim()),
   ).length;
   if (answeredCount === 0) {
     return Response.json(
@@ -53,7 +72,7 @@ export async function POST(request: Request) {
     const submission = await saveTestSubmission({
       phone,
       level,
-      answers,
+      answers: normalized,
       answeredCount,
       total: expected.length,
     });
