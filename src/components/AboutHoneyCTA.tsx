@@ -17,12 +17,15 @@ export function AboutHoneyCTA() {
   const dist = SQRT3 * r;
 
   // Pointy-top neighbors: E, SE, SW, W, NW, NE (equal spacing)
+  // Round coords so SSR and client SVG attrs match (avoids hydration mismatch).
+  const round = (n: number) => Math.round(n * 1000) / 1000;
   const angles = [0, 60, 120, 180, 240, 300];
-  const outer = angles.map((deg) => {
+  const outer = angles.map((deg, i) => {
     const rad = (deg * Math.PI) / 180;
     return {
-      cx: CX + dist * Math.cos(rad),
-      cy: CY + dist * Math.sin(rad),
+      id: i,
+      cx: round(CX + dist * Math.cos(rad)),
+      cy: round(CY + dist * Math.sin(rad)),
       r,
     };
   });
@@ -102,7 +105,7 @@ export function AboutHoneyCTA() {
           filter="url(#ah-soft)"
         >
           {outer.map((cell) => (
-            <g key={`${cell.cx.toFixed(1)}-${cell.cy.toFixed(1)}`}>
+            <g key={`cell-${cell.id}`}>
               <path
                 d={roundedHexAt(cell.cx, cell.cy, cell.r + 1.1)}
                 fill="url(#ah-rim)"
@@ -124,10 +127,10 @@ export function AboutHoneyCTA() {
 
         {outer.map((cell) => (
           <ellipse
-            key={`flare-${cell.cx.toFixed(1)}`}
+            key={`flare-${cell.id}`}
             className="hex-flare"
             cx={cell.cx}
-            cy={cell.cy - cell.r * 0.4}
+            cy={round(cell.cy - cell.r * 0.4)}
             rx={cell.r * 0.36}
             ry={cell.r * 0.13}
             fill="rgba(255,255,255,0.5)"
@@ -136,7 +139,7 @@ export function AboutHoneyCTA() {
         <ellipse
           className="hex-flare"
           cx={CX}
-          cy={CY - R * 0.36}
+          cy={round(CY - R * 0.36)}
           rx={R * 0.4}
           ry={R * 0.14}
           fill="rgba(255,255,255,0.55)"
