@@ -15,14 +15,14 @@ export default function BaselinePage() {
         {ui.baselineTests.te}
       </p>
       <p className="anim-enter-delay-1 mt-3 max-w-xl text-[#1a2a3a]">
-        Login with your mobile number and PIN, save student details, then take{" "}
+        Enter your mobile number, write your name and details, then take{" "}
         <strong>Beginner</strong>, <strong>Elementary</strong>, or{" "}
-        <strong>Standard</strong> anytime. Saved results reopen when you sign in
-        again with the same number and PIN.
+        <strong>Standard</strong>. Saved results reopen with the same mobile
+        number.
       </p>
       <p className="font-telugu text-sm text-[#4a6a8a]">
-        మొబైల్ నంబర్ మరియు PIN తో లాగిన్ అయి వివరాలు సేవ్ చేసి ఏ స్థాయి పరీక్షైనా
-        రాయండి. అదే నంబర్ మరియు PIN తో మళ్లీ సైన్ ఇన్ అయితే ఫలితాలు చూడవచ్చు.
+        మొబైల్ నంబర్ ఇచ్చి పేరు మరియు వివరాలు రాసి పరీక్ష రాయండి. అదే నంబర్‌తో మళ్లీ
+        వస్తే ఫలితాలు చూడవచ్చు.
       </p>
 
       <BaselineTestFlow />

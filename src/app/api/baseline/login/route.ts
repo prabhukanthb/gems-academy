@@ -1,11 +1,9 @@
 import {
   assertSameOriginWrite,
-  loginWithPin,
+  loginOrRegisterByPhone,
   normalizePhone,
   readLimitedJson,
-  registerWithPin,
 } from "@/lib/baselineApi";
-import { normalizePin } from "@/lib/baselinePin";
 import {
   createSession,
   sessionCookieHeader,
@@ -13,71 +11,34 @@ import {
 import {
   beginAuthAttempt,
   clearAuthFailures,
-  getRegisterInviteCode,
-  inviteMatches,
   withAuthDelay,
 } from "@/lib/baselineThrottle";
 
 type Body = {
   phone?: string;
-  pin?: string;
-  mode?: "login" | "register";
-  inviteCode?: string;
 };
 
 export async function POST(request: Request) {
   const blocked = assertSameOriginWrite(request);
   if (blocked) return blocked;
 
-  const parsed = await readLimitedJson(request, 4_096);
+  const parsed = await readLimitedJson(request, 2_048);
   if (!parsed.ok) return parsed.response;
   const body = parsed.value as Body;
 
   const phone = normalizePhone(String(body.phone ?? ""));
-  const pin = normalizePin(String(body.pin ?? ""));
-  const mode = body.mode === "register" ? "register" : "login";
-
   if (!phone) {
     return Response.json(
       { error: "Enter a valid 10-digit mobile number." },
       { status: 400 },
     );
   }
-  if (!pin) {
-    return Response.json({ error: "Enter a 6-digit PIN." }, { status: 400 });
-  }
 
   const locked = await beginAuthAttempt(phone);
   if (locked) return locked;
 
-  if (mode === "register") {
-    const expectedInvite = getRegisterInviteCode();
-    if (!expectedInvite) {
-      return Response.json(
-        {
-          error:
-            "New learner signup is not open yet. Ask GEMS to register your number.",
-        },
-        { status: 503 },
-      );
-    }
-    const provided = String(body.inviteCode ?? "").trim();
-    if (!provided || !inviteMatches(provided, expectedInvite)) {
-      return Response.json(
-        {
-          error:
-            "Invalid academy code. Ask GEMS for the code before registering.",
-        },
-        { status: 401 },
-      );
-    }
-  }
-
   try {
-    const profile = await withAuthDelay(async () => {
-      if (mode === "register") return registerWithPin(phone, pin);
-      return loginWithPin(phone, pin);
-    });
+    const profile = await withAuthDelay(() => loginOrRegisterByPhone(phone));
     await clearAuthFailures(phone);
     const token = await createSession(phone);
     return new Response(JSON.stringify({ profile }), {
@@ -90,14 +51,13 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : "Login failed. Try again.";
+      error instanceof Error ? error.message : "Could not continue. Try again.";
     const status =
-      message.includes("Invalid") || message.includes("already registered")
-        ? 401
-        : message.includes("busy") || message.includes("Too many")
-          ? 429
-          : 500;
+      message.includes("busy") || message.includes("Too many") ? 429 : 500;
     if (status === 500) console.error("baseline login failed", error);
-    return Response.json({ error: message }, { status });
+    return Response.json(
+      { error: status === 500 ? "Could not continue. Try again." : message },
+      { status },
+    );
   }
 }

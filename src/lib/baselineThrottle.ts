@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash } from "node:crypto";
 import { sql } from "@/lib/db";
 
 const MAX_FAILURES = 5;
@@ -95,15 +95,3 @@ export async function withAuthDelay<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Registration gate from env only — never hardcode a fallback value. */
-export function getRegisterInviteCode(): string | null {
-  const fromEnv = process.env.BASELINE_INVITE_CODE?.trim() ?? "";
-  return fromEnv || null;
-}
-
-export function inviteMatches(provided: string, expected: string): boolean {
-  const a = Buffer.from(provided);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
-}

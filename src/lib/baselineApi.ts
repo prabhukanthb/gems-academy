@@ -7,7 +7,6 @@ import {
   type StoredSubmission,
   type SubmissionSummary,
 } from "@/lib/baselineTest";
-import { hashPin, verifyPin } from "@/lib/baselinePin";
 import { sql } from "@/lib/db";
 
 export type {
@@ -175,7 +174,6 @@ export async function lookupPhone(phone: string): Promise<{ exists: boolean }> {
 
 const MAX_NEW_LEARNERS_PER_HOUR = 15;
 const MAX_SUBMISSIONS_GLOBAL_PER_HOUR = 80;
-const AUTH_ERROR = "Invalid mobile number or PIN.";
 
 export async function assertSignupCapacity(): Promise<void> {
   const rows = await sql<{ count: string | number }>(
@@ -197,66 +195,28 @@ export async function assertSubmissionCapacity(): Promise<void> {
   }
 }
 
-/** Returning learners only — never creates or claims an account. */
-export async function loginWithPin(
+/** Continue with mobile number, then fill student name/details and take the exam. */
+export async function loginOrRegisterByPhone(
   phone: string,
-  pin: string,
 ): Promise<LearnerProfile> {
-  const rows = await sql<LearnerRow>(
-    `select phone, name, class_name, school, parent_name, profile_complete, pin_hash
-     from baseline_learners where phone = $1`,
-    [phone],
-  );
-  const row = rows[0];
-  // Same message whether missing, pre-PIN, or wrong PIN — avoids account probing.
-  if (!row?.pin_hash || !verifyPin(pin, row.pin_hash)) {
-    throw new Error(AUTH_ERROR);
-  }
-  return mapLearner(row);
-}
-
-/**
- * New learner signup (or reclaim of a pre-PIN row) — caller must already
- * validate the academy invite code.
- */
-export async function registerWithPin(
-  phone: string,
-  pin: string,
-): Promise<LearnerProfile> {
-  const rows = await sql<LearnerRow>(
-    `select phone, name, class_name, school, parent_name, profile_complete, pin_hash
-     from baseline_learners where phone = $1`,
-    [phone],
-  );
-  const row = rows[0];
-
-  if (row?.pin_hash) {
-    throw new Error("This mobile number is already registered. Sign in with your PIN.");
-  }
-
-  const pinHash = hashPin(pin);
-
-  if (row && !row.pin_hash) {
+  const existing = await getProfile(phone);
+  if (existing) {
     await sql(
-      `update baseline_learners
-       set pin_hash = $2, updated_at = now()
-       where phone = $1 and pin_hash is null`,
-      [phone, pinHash],
+      `update baseline_learners set updated_at = now() where phone = $1`,
+      [phone],
     );
-    const profile = await getProfile(phone);
-    if (!profile) throw new Error("Could not finish registration.");
-    return profile;
+    return existing;
   }
-
   await assertSignupCapacity();
   await sql(
-    `insert into baseline_learners (phone, pin_hash, updated_at)
-     values ($1, $2, now())`,
-    [phone, pinHash],
+    `insert into baseline_learners (phone, updated_at)
+     values ($1, now())
+     on conflict (phone) do nothing`,
+    [phone],
   );
-  const created = await getProfile(phone);
-  if (!created) throw new Error("Could not create account.");
-  return created;
+  const profile = await getProfile(phone);
+  if (!profile) throw new Error("Could not continue with this mobile number.");
+  return profile;
 }
 
 export async function saveProfile(input: {
