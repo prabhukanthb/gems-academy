@@ -1,5 +1,6 @@
 import {
   assertSameOriginWrite,
+  assertSubmissionCapacity,
   clampAnswerText,
   readLimitedJson,
   saveTestSubmission,
@@ -18,6 +19,16 @@ export async function POST(request: Request) {
 
   const phone = await getSessionPhone(request);
   if (!phone) return unauthorized();
+
+  try {
+    await assertSubmissionCapacity();
+  } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Too many submissions. Try again later.";
+    return Response.json({ error: message }, { status: 429 });
+  }
 
   const recent = await sql<{ count: string | number }>(
     `select count(*)::int as count from baseline_submissions

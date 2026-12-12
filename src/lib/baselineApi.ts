@@ -127,14 +127,46 @@ export async function lookupPhone(phone: string): Promise<{ exists: boolean }> {
   return { exists: Boolean(rows[0]) };
 }
 
-/** Sign in or create a learner row from mobile number alone. */
+const MAX_NEW_LEARNERS_PER_HOUR = 40;
+const MAX_SUBMISSIONS_GLOBAL_PER_HOUR = 200;
+
+export async function assertSignupCapacity(): Promise<void> {
+  const rows = await sql<{ count: string | number }>(
+    `select count(*)::int as count from baseline_learners
+     where created_at > now() - interval '1 hour'`,
+  );
+  if (Number(rows[0]?.count ?? 0) >= MAX_NEW_LEARNERS_PER_HOUR) {
+    throw new Error("Signup is busy right now. Please try again later.");
+  }
+}
+
+export async function assertSubmissionCapacity(): Promise<void> {
+  const rows = await sql<{ count: string | number }>(
+    `select count(*)::int as count from baseline_submissions
+     where created_at > now() - interval '1 hour'`,
+  );
+  if (Number(rows[0]?.count ?? 0) >= MAX_SUBMISSIONS_GLOBAL_PER_HOUR) {
+    throw new Error("Too many submissions right now. Please try again later.");
+  }
+}
+
+/** Open an existing learner, or create one when under the hourly signup cap. */
 export async function loginOrRegisterByPhone(
   phone: string,
 ): Promise<LearnerProfile> {
+  const existing = await getProfile(phone);
+  if (existing) {
+    await sql(
+      `update baseline_learners set updated_at = now() where phone = $1`,
+      [phone],
+    );
+    return existing;
+  }
+  await assertSignupCapacity();
   await sql(
     `insert into baseline_learners (phone, updated_at)
      values ($1, now())
-     on conflict (phone) do update set updated_at = now()`,
+     on conflict (phone) do nothing`,
     [phone],
   );
   const profile = await getProfile(phone);

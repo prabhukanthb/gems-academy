@@ -52,10 +52,12 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     await recordAuthFailure(phone);
-    console.error("baseline login failed", error);
-    return Response.json(
-      { error: "Could not sign in. Try again." },
-      { status: 500 },
-    );
+    const message =
+      error instanceof Error ? error.message : "Could not sign in. Try again.";
+    const status = message.includes("busy") || message.includes("Too many")
+      ? 429
+      : 500;
+    if (status === 500) console.error("baseline login failed", error);
+    return Response.json({ error: message }, { status });
   }
 }
