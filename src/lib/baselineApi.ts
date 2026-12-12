@@ -7,7 +7,6 @@ import {
   type StoredSubmission,
   type SubmissionSummary,
 } from "@/lib/baselineTest";
-import { hashPin, verifyPin } from "@/lib/baselinePin";
 import { sql } from "@/lib/db";
 
 export type {
@@ -128,41 +127,19 @@ export async function lookupPhone(phone: string): Promise<{ exists: boolean }> {
   return { exists: Boolean(rows[0]) };
 }
 
-export async function registerWithPin(
+/** Sign in or create a learner row from mobile number alone. */
+export async function loginOrRegisterByPhone(
   phone: string,
-  pin: string,
 ): Promise<LearnerProfile> {
-  const existing = await sql<{ phone: string }>(
-    "select phone from baseline_learners where phone = $1",
-    [phone],
-  );
-  if (existing[0]) {
-    throw new Error("This mobile number is already registered. Log in with your PIN.");
-  }
-  const pinHash = hashPin(pin);
   await sql(
-    `insert into baseline_learners (phone, pin_hash, updated_at)
-     values ($1, $2, now())`,
-    [phone, pinHash],
+    `insert into baseline_learners (phone, updated_at)
+     values ($1, now())
+     on conflict (phone) do update set updated_at = now()`,
+    [phone],
   );
   const profile = await getProfile(phone);
-  if (!profile) throw new Error("Could not create account.");
+  if (!profile) throw new Error("Could not open this mobile number.");
   return profile;
-}
-
-export async function loginWithPin(
-  phone: string,
-  pin: string,
-): Promise<LearnerProfile> {
-  const rows = await sql<LearnerRow>(
-    "select phone, name, class_name, school, parent_name, profile_complete, pin_hash from baseline_learners where phone = $1",
-    [phone],
-  );
-  const row = rows[0];
-  if (!row || !verifyPin(pin, row.pin_hash)) {
-    throw new Error("Invalid mobile number or PIN.");
-  }
-  return mapLearner(row);
 }
 
 export async function saveProfile(input: {
