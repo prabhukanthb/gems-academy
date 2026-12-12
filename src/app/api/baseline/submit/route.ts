@@ -53,10 +53,16 @@ export async function POST(request: Request) {
     );
   }
 
-  const normalized: BaselineAnswer[] = answers.map((a, i) => ({
-    questionId: expected[i]!.id,
-    response: clampAnswerText(String(a?.response ?? "")),
-  }));
+  const normalized: BaselineAnswer[] = expected.map((q, i) => {
+    const incoming = answers[i];
+    return {
+      questionId: q.id,
+      number: q.number,
+      section: q.section,
+      prompt: q.prompt,
+      response: clampAnswerText(String(incoming?.response ?? "")),
+    };
+  });
 
   const answeredCount = normalized.filter((a) =>
     Boolean(a.response.trim()),
