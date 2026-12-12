@@ -83,3 +83,9 @@ export async function withAuthDelay<T>(work: () => Promise<T>): Promise<T> {
     }
   }
 }
+
+/** Registration gate from env only — never hardcode a fallback value. */
+export function getRegisterInviteCode(): string | null {
+  const fromEnv = process.env.BASELINE_INVITE_CODE?.trim() ?? "";
+  return fromEnv || null;
+}

@@ -13,15 +13,25 @@ import {
 import {
   assertNotLocked,
   clearAuthFailures,
+  getRegisterInviteCode,
   recordAuthFailure,
   withAuthDelay,
 } from "@/lib/baselineThrottle";
+import { timingSafeEqual } from "node:crypto";
 
 type Body = {
   phone?: string;
   pin?: string;
   mode?: "login" | "register";
+  inviteCode?: string;
 };
+
+function inviteMatches(provided: string, expected: string): boolean {
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
 
 export async function POST(request: Request) {
   const blocked = assertSameOriginWrite(request);
@@ -50,6 +60,30 @@ export async function POST(request: Request) {
 
   const locked = await assertNotLocked(phone);
   if (locked) return locked;
+
+  if (mode === "register") {
+    const expectedInvite = getRegisterInviteCode();
+    if (!expectedInvite) {
+      return Response.json(
+        {
+          error:
+            "New learner signup is not open yet. Ask GEMS to register your number.",
+        },
+        { status: 503 },
+      );
+    }
+    const provided = String(body.inviteCode ?? "").trim();
+    if (!provided || !inviteMatches(provided, expectedInvite)) {
+      await recordAuthFailure(phone);
+      return Response.json(
+        {
+          error:
+            "Invalid academy code. Ask GEMS for the code before registering.",
+        },
+        { status: 401 },
+      );
+    }
+  }
 
   try {
     const profile = await withAuthDelay(async () => {

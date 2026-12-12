@@ -34,6 +34,7 @@ export function BaselineTestFlow() {
   const [step, setStep] = useState<Step>("login");
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
   const [pinMode, setPinMode] = useState<PinMode>("login");
   const [profile, setProfile] = useState<LearnerProfile | null>(null);
   const [submissions, setSubmissions] = useState<SubmissionSummary[]>([]);
@@ -137,6 +138,7 @@ export function BaselineTestFlow() {
       }
       setPinMode(data.exists ? "login" : "register");
       setPin("");
+      setInviteCode("");
       setStep("pin");
     } catch {
       setError("Network error. Try again.");
@@ -158,6 +160,7 @@ export function BaselineTestFlow() {
           phone,
           pin,
           mode: pinMode,
+          inviteCode: pinMode === "register" ? inviteCode : undefined,
         }),
       });
       const data = (await res.json()) as {
@@ -295,6 +298,7 @@ export function BaselineTestFlow() {
     window.localStorage.removeItem(PHONE_KEY);
     setPhone("");
     setPin("");
+    setInviteCode("");
     setPinMode("login");
     setProfile(null);
     setSubmissions([]);
@@ -389,6 +393,19 @@ export function BaselineTestFlow() {
             required
             className="mt-4"
           />
+          {pinMode === "register" ? (
+            <Field
+              labelEn="Academy code"
+              labelTe="అకాడమీ కోడ్"
+              value={inviteCode}
+              onChange={setInviteCode}
+              type="text"
+              autoComplete="off"
+              placeholder="Code from GEMS"
+              required
+              className="mt-4"
+            />
+          ) : null}
           {error ? <ErrorBox message={error} /> : null}
           <div className="mt-6 flex flex-wrap gap-3">
             <button
@@ -404,6 +421,7 @@ export function BaselineTestFlow() {
                 setStep("login");
                 setError("");
                 setPin("");
+                setInviteCode("");
               }}
               className="rounded-full border border-[#1a4f8a]/30 bg-white px-5 py-3 text-sm font-semibold text-[#1a4f8a]"
             >
