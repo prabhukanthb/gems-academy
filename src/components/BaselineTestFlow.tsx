@@ -25,6 +25,7 @@ import {
 } from "@/lib/baselineTest";
 
 type Step = "login" | "pin" | "details" | "hub" | "test";
+type PinMode = "login" | "register";
 
 const PHONE_KEY = "gems-baseline-phone";
 
@@ -33,6 +34,8 @@ export function BaselineTestFlow() {
   const [step, setStep] = useState<Step>("login");
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
+  const [pinMode, setPinMode] = useState<PinMode>("login");
   const [profile, setProfile] = useState<LearnerProfile | null>(null);
   const [submissions, setSubmissions] = useState<SubmissionSummary[]>([]);
   const [name, setName] = useState("");
@@ -118,6 +121,8 @@ export function BaselineTestFlow() {
     e.preventDefault();
     setError("");
     setPin("");
+    setInviteCode("");
+    setPinMode("login");
     setStep("pin");
   }
 
@@ -130,7 +135,12 @@ export function BaselineTestFlow() {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone, pin }),
+        body: JSON.stringify({
+          phone,
+          pin,
+          mode: pinMode,
+          inviteCode: pinMode === "register" ? inviteCode : undefined,
+        }),
       });
       const data = (await res.json()) as {
         error?: string;
@@ -267,6 +277,8 @@ export function BaselineTestFlow() {
     window.localStorage.removeItem(PHONE_KEY);
     setPhone("");
     setPin("");
+    setInviteCode("");
+    setPinMode("login");
     setProfile(null);
     setSubmissions([]);
     setName("");
@@ -331,6 +343,7 @@ export function BaselineTestFlow() {
   }
 
   if (step === "pin") {
+    const registering = pinMode === "register";
     return (
       <form
         className="anim-enter mt-8 space-y-4"
@@ -353,15 +366,28 @@ export function BaselineTestFlow() {
             onChange={setPin}
             type="password"
             inputMode="numeric"
-            autoComplete="current-password"
+            autoComplete={registering ? "new-password" : "current-password"}
             placeholder="6 digits"
             required
             className="mt-4"
           />
-          <p className="mt-2 text-xs text-[#4a6a8a]">
-            New numbers: choose a 6-digit PIN and remember it. Returning
-            learners: enter the same PIN you set before.
-          </p>
+          {registering ? (
+            <Field
+              labelEn="Academy code"
+              labelTe="అకాడమీ కోడ్"
+              value={inviteCode}
+              onChange={setInviteCode}
+              type="text"
+              autoComplete="off"
+              placeholder="Code from GEMS"
+              required
+              className="mt-4"
+            />
+          ) : (
+            <p className="mt-2 text-xs text-[#4a6a8a]">
+              Returning learners: enter the PIN you set with GEMS.
+            </p>
+          )}
           {error ? <ErrorBox message={error} /> : null}
           <div className="mt-6 flex flex-wrap gap-3">
             <button
@@ -369,7 +395,22 @@ export function BaselineTestFlow() {
               disabled={busy}
               className="rounded-full bg-[#1a4f8a] px-6 py-3 font-display text-base font-extrabold tracking-wide text-white shadow-md disabled:opacity-70"
             >
-              {busy ? "Please wait… · వేచి ఉండండి…" : "Sign in · సైన్ ఇన్"}
+              {busy
+                ? "Please wait… · వేచి ఉండండి…"
+                : registering
+                  ? "Register · నమోదు"
+                  : "Sign in · సైన్ ఇన్"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPinMode(registering ? "login" : "register");
+                setInviteCode("");
+                setError("");
+              }}
+              className="rounded-full border border-[#1a4f8a]/30 bg-white px-5 py-3 text-sm font-semibold text-[#1a4f8a]"
+            >
+              {registering ? "Have an account? Sign in" : "New learner? Register"}
             </button>
             <button
               type="button"
@@ -377,6 +418,8 @@ export function BaselineTestFlow() {
                 setStep("login");
                 setError("");
                 setPin("");
+                setInviteCode("");
+                setPinMode("login");
               }}
               className="rounded-full border border-[#1a4f8a]/30 bg-white px-5 py-3 text-sm font-semibold text-[#1a4f8a]"
             >

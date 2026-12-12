@@ -61,26 +61,71 @@ const MAX_JSON_BYTES = 48_000;
 const MAX_PROFILE_FIELD = 120;
 const MAX_ANSWER_CHARS = 2_000;
 
+async function readBodyCapped(
+  request: Request,
+  maxBytes: number,
+): Promise<{ ok: true; text: string } | { ok: false; response: Response }> {
+  const lengthHeader = request.headers.get("content-length");
+  if (lengthHeader != null) {
+    const declared = Number(lengthHeader);
+    if (!Number.isFinite(declared) || declared < 0 || declared > maxBytes) {
+      return {
+        ok: false,
+        response: Response.json(
+          { error: "Request too large." },
+          { status: 413 },
+        ),
+      };
+    }
+  }
+
+  const body = request.body;
+  if (!body) {
+    return { ok: true, text: "" };
+  }
+
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      try {
+        await reader.cancel();
+      } catch {
+        // ignore cancel errors
+      }
+      return {
+        ok: false,
+        response: Response.json(
+          { error: "Request too large." },
+          { status: 413 },
+        ),
+      };
+    }
+    chunks.push(value);
+  }
+
+  const merged = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, text: new TextDecoder().decode(merged) };
+}
+
 export async function readLimitedJson(
   request: Request,
   maxBytes = MAX_JSON_BYTES,
 ): Promise<{ ok: true; value: unknown } | { ok: false; response: Response }> {
-  const declared = Number(request.headers.get("content-length") || "0");
-  if (Number.isFinite(declared) && declared > maxBytes) {
-    return {
-      ok: false,
-      response: Response.json({ error: "Request too large." }, { status: 413 }),
-    };
-  }
-  const text = await request.text();
-  if (text.length > maxBytes) {
-    return {
-      ok: false,
-      response: Response.json({ error: "Request too large." }, { status: 413 }),
-    };
-  }
+  const capped = await readBodyCapped(request, maxBytes);
+  if (!capped.ok) return capped;
   try {
-    return { ok: true, value: JSON.parse(text) as unknown };
+    return { ok: true, value: JSON.parse(capped.text || "null") as unknown };
   } catch {
     return {
       ok: false,
@@ -128,8 +173,9 @@ export async function lookupPhone(phone: string): Promise<{ exists: boolean }> {
   return { exists: Boolean(rows[0]) };
 }
 
-const MAX_NEW_LEARNERS_PER_HOUR = 40;
-const MAX_SUBMISSIONS_GLOBAL_PER_HOUR = 200;
+const MAX_NEW_LEARNERS_PER_HOUR = 15;
+const MAX_SUBMISSIONS_GLOBAL_PER_HOUR = 80;
+const AUTH_ERROR = "Invalid mobile number or PIN.";
 
 export async function assertSignupCapacity(): Promise<void> {
   const rows = await sql<{ count: string | number }>(
@@ -151,11 +197,29 @@ export async function assertSubmissionCapacity(): Promise<void> {
   }
 }
 
+/** Returning learners only — never creates or claims an account. */
+export async function loginWithPin(
+  phone: string,
+  pin: string,
+): Promise<LearnerProfile> {
+  const rows = await sql<LearnerRow>(
+    `select phone, name, class_name, school, parent_name, profile_complete, pin_hash
+     from baseline_learners where phone = $1`,
+    [phone],
+  );
+  const row = rows[0];
+  // Same message whether missing, pre-PIN, or wrong PIN — avoids account probing.
+  if (!row?.pin_hash || !verifyPin(pin, row.pin_hash)) {
+    throw new Error(AUTH_ERROR);
+  }
+  return mapLearner(row);
+}
+
 /**
- * Sign in with mobile + PIN. New numbers create an account (under the hourly
- * signup cap). Numbers that existed before PIN was required set a PIN once.
+ * New learner signup (or reclaim of a pre-PIN row) — caller must already
+ * validate the academy invite code.
  */
-export async function loginOrRegisterWithPin(
+export async function registerWithPin(
   phone: string,
   pin: string,
 ): Promise<LearnerProfile> {
@@ -166,34 +230,33 @@ export async function loginOrRegisterWithPin(
   );
   const row = rows[0];
 
-  if (!row) {
-    await assertSignupCapacity();
-    const pinHash = hashPin(pin);
-    await sql(
-      `insert into baseline_learners (phone, pin_hash, updated_at)
-       values ($1, $2, now())`,
-      [phone, pinHash],
-    );
-    const created = await getProfile(phone);
-    if (!created) throw new Error("Could not create account.");
-    return created;
+  if (row?.pin_hash) {
+    throw new Error("This mobile number is already registered. Sign in with your PIN.");
   }
 
-  if (!row.pin_hash) {
-    const pinHash = hashPin(pin);
+  const pinHash = hashPin(pin);
+
+  if (row && !row.pin_hash) {
     await sql(
       `update baseline_learners
        set pin_hash = $2, updated_at = now()
        where phone = $1 and pin_hash is null`,
       [phone, pinHash],
     );
-    return mapLearner(row);
+    const profile = await getProfile(phone);
+    if (!profile) throw new Error("Could not finish registration.");
+    return profile;
   }
 
-  if (!verifyPin(pin, row.pin_hash)) {
-    throw new Error("Invalid mobile number or PIN.");
-  }
-  return mapLearner(row);
+  await assertSignupCapacity();
+  await sql(
+    `insert into baseline_learners (phone, pin_hash, updated_at)
+     values ($1, $2, now())`,
+    [phone, pinHash],
+  );
+  const created = await getProfile(phone);
+  if (!created) throw new Error("Could not create account.");
+  return created;
 }
 
 export async function saveProfile(input: {

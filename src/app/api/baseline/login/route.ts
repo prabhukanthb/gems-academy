@@ -1,8 +1,9 @@
 import {
   assertSameOriginWrite,
-  loginOrRegisterWithPin,
+  loginWithPin,
   normalizePhone,
   readLimitedJson,
+  registerWithPin,
 } from "@/lib/baselineApi";
 import { normalizePin } from "@/lib/baselinePin";
 import {
@@ -10,15 +11,18 @@ import {
   sessionCookieHeader,
 } from "@/lib/baselineSession";
 import {
-  assertNotLocked,
+  beginAuthAttempt,
   clearAuthFailures,
-  recordAuthFailure,
+  getRegisterInviteCode,
+  inviteMatches,
   withAuthDelay,
 } from "@/lib/baselineThrottle";
 
 type Body = {
   phone?: string;
   pin?: string;
+  mode?: "login" | "register";
+  inviteCode?: string;
 };
 
 export async function POST(request: Request) {
@@ -31,6 +35,7 @@ export async function POST(request: Request) {
 
   const phone = normalizePhone(String(body.phone ?? ""));
   const pin = normalizePin(String(body.pin ?? ""));
+  const mode = body.mode === "register" ? "register" : "login";
 
   if (!phone) {
     return Response.json(
@@ -42,13 +47,37 @@ export async function POST(request: Request) {
     return Response.json({ error: "Enter a 6-digit PIN." }, { status: 400 });
   }
 
-  const locked = await assertNotLocked(phone);
+  const locked = await beginAuthAttempt(phone);
   if (locked) return locked;
 
+  if (mode === "register") {
+    const expectedInvite = getRegisterInviteCode();
+    if (!expectedInvite) {
+      return Response.json(
+        {
+          error:
+            "New learner signup is not open yet. Ask GEMS to register your number.",
+        },
+        { status: 503 },
+      );
+    }
+    const provided = String(body.inviteCode ?? "").trim();
+    if (!provided || !inviteMatches(provided, expectedInvite)) {
+      return Response.json(
+        {
+          error:
+            "Invalid academy code. Ask GEMS for the code before registering.",
+        },
+        { status: 401 },
+      );
+    }
+  }
+
   try {
-    const profile = await withAuthDelay(() =>
-      loginOrRegisterWithPin(phone, pin),
-    );
+    const profile = await withAuthDelay(async () => {
+      if (mode === "register") return registerWithPin(phone, pin);
+      return loginWithPin(phone, pin);
+    });
     await clearAuthFailures(phone);
     const token = await createSession(phone);
     return new Response(JSON.stringify({ profile }), {
@@ -60,11 +89,10 @@ export async function POST(request: Request) {
       },
     });
   } catch (error) {
-    await recordAuthFailure(phone);
     const message =
       error instanceof Error ? error.message : "Login failed. Try again.";
     const status =
-      message.includes("Invalid")
+      message.includes("Invalid") || message.includes("already registered")
         ? 401
         : message.includes("busy") || message.includes("Too many")
           ? 429
