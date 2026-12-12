@@ -34,7 +34,6 @@ export function BaselineTestFlow() {
   const [step, setStep] = useState<Step>("login");
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
-  const [pinConfirm, setPinConfirm] = useState("");
   const [pinMode, setPinMode] = useState<PinMode>("login");
   const [profile, setProfile] = useState<LearnerProfile | null>(null);
   const [submissions, setSubmissions] = useState<SubmissionSummary[]>([]);
@@ -139,7 +138,6 @@ export function BaselineTestFlow() {
       }
       setPinMode(data.exists ? "login" : "register");
       setPin("");
-      setPinConfirm("");
       setStep("pin");
     } catch {
       setError("Network error. Try again.");
@@ -151,10 +149,6 @@ export function BaselineTestFlow() {
   async function onSubmitPin(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
-    if (pinMode !== "login" && pin !== pinConfirm) {
-      setError("PIN and confirm PIN must match.");
-      return;
-    }
     setBusy(true);
     try {
       const res = await fetch("/api/baseline/login", {
@@ -302,7 +296,6 @@ export function BaselineTestFlow() {
     window.localStorage.removeItem(PHONE_KEY);
     setPhone("");
     setPin("");
-    setPinConfirm("");
     setPinMode("login");
     setProfile(null);
     setSubmissions([]);
@@ -339,8 +332,8 @@ export function BaselineTestFlow() {
           </h2>
           <p className="font-telugu text-sm text-[#4a6a8a]">మొబైల్ నంబర్</p>
           <p className="mt-2 text-sm text-[#3a5a7a]">
-            Enter your mobile number. New learners create a PIN; returning
-            learners enter their PIN to open saved results.
+            Enter your mobile number, then your PIN to open saved results or
+            continue the baseline test.
           </p>
           <Field
             labelEn="Mobile number"
@@ -368,7 +361,6 @@ export function BaselineTestFlow() {
   }
 
   if (step === "pin") {
-    const creating = pinMode !== "login";
     return (
       <form
         className="anim-enter mt-8 space-y-4"
@@ -380,11 +372,9 @@ export function BaselineTestFlow() {
             Security · భద్రత
           </p>
           <h2 className="font-display mt-1 text-xl font-bold text-[#0d355f]">
-            {creating ? "Create a PIN" : "Enter your PIN"}
+            Enter your PIN
           </h2>
-          <p className="font-telugu text-sm text-[#4a6a8a]">
-            {creating ? "PIN సృష్టించండి" : "మీ PIN ఇవ్వండి"}
-          </p>
+          <p className="font-telugu text-sm text-[#4a6a8a]">మీ PIN ఇవ్వండి</p>
           <p className="mt-2 text-sm text-[#3a5a7a]">Mobile · {phone}</p>
           <Field
             labelEn="PIN"
@@ -393,27 +383,13 @@ export function BaselineTestFlow() {
             onChange={setPin}
             type="password"
             inputMode="numeric"
-            autoComplete={creating ? "new-password" : "current-password"}
+            autoComplete={
+              pinMode === "register" ? "new-password" : "current-password"
+            }
             placeholder="6 digits"
             required
             className="mt-4"
           />
-          {creating ? (
-            <>
-              <Field
-                labelEn="Confirm PIN"
-                labelTe="PIN నిర్ధారించండి"
-                value={pinConfirm}
-                onChange={setPinConfirm}
-                type="password"
-                inputMode="numeric"
-                autoComplete="new-password"
-                placeholder="Re-enter 6-digit PIN"
-                required
-                className="mt-4"
-              />
-            </>
-          ) : null}
           {error ? <ErrorBox message={error} /> : null}
           <div className="mt-6 flex flex-wrap gap-3">
             <button
@@ -421,11 +397,7 @@ export function BaselineTestFlow() {
               disabled={busy}
               className="rounded-full bg-[#1a4f8a] px-6 py-3 font-display text-base font-extrabold tracking-wide text-white shadow-md disabled:opacity-70"
             >
-              {busy
-                ? "Please wait… · వేచి ఉండండి…"
-                : creating
-                  ? "Save PIN & continue · PIN సేవ్ చేయండి"
-                  : "Sign in · సైన్ ఇన్"}
+              {busy ? "Please wait… · వేచి ఉండండి…" : "Sign in · సైన్ ఇన్"}
             </button>
             <button
               type="button"
@@ -433,7 +405,6 @@ export function BaselineTestFlow() {
                 setStep("login");
                 setError("");
                 setPin("");
-                setPinConfirm("");
               }}
               className="rounded-full border border-[#1a4f8a]/30 bg-white px-5 py-3 text-sm font-semibold text-[#1a4f8a]"
             >
