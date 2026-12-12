@@ -1,20 +1,19 @@
 import {
   assertSameOriginWrite,
   clampProfileField,
-  getProfile,
-  listSubmissions,
+  listAttemptSubmissions,
+  profileFromAttempt,
   readLimitedJson,
-  saveProfile,
+  updateAttemptDetails,
 } from "@/lib/baselineApi";
-import { getSessionPhone, unauthorized } from "@/lib/baselineSession";
+import { getSessionAttempt, unauthorized } from "@/lib/baselineSession";
 
 export async function GET(request: Request) {
   try {
-    const phone = await getSessionPhone(request);
-    if (!phone) return unauthorized();
-    const profile = await getProfile(phone);
-    if (!profile) return unauthorized();
-    const submissions = await listSubmissions(phone);
+    const attempt = await getSessionAttempt(request);
+    if (!attempt) return unauthorized();
+    const profile = profileFromAttempt(attempt);
+    const submissions = await listAttemptSubmissions(attempt.id);
     return Response.json({ profile, submissions });
   } catch (error) {
     console.error("baseline profile get failed", error);
@@ -26,8 +25,8 @@ export async function POST(request: Request) {
   const blocked = assertSameOriginWrite(request);
   if (blocked) return blocked;
 
-  const phone = await getSessionPhone(request);
-  if (!phone) return unauthorized();
+  const attempt = await getSessionAttempt(request);
+  if (!attempt) return unauthorized();
 
   const parsed = await readLimitedJson(request, 8_192);
   if (!parsed.ok) return parsed.response;
@@ -54,8 +53,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const profile = await saveProfile({
-      phone,
+    const profile = await updateAttemptDetails(attempt.id, {
       name,
       className,
       school,

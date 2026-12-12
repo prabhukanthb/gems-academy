@@ -1,6 +1,6 @@
 import { assertSameOriginWrite } from "@/lib/baselineApi";
 
-/** Phone existence checks are closed — they leaked whether a number is registered. */
+/** Closed — phone existence checks are not part of the exam flow. */
 export async function POST(request: Request) {
   const blocked = assertSameOriginWrite(request);
   if (blocked) return blocked;

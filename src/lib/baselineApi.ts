@@ -1,28 +1,24 @@
+import { randomBytes } from "node:crypto";
 import {
-  createSubmissionId,
   getLevelMeta,
   type BaselineAnswer,
   type BaselineLevelId,
+  type BaselineStudent,
   type LearnerProfile,
   type StoredSubmission,
   type SubmissionSummary,
 } from "@/lib/baselineTest";
 import { sql } from "@/lib/db";
+import {
+  createAttemptSession,
+  newAttemptId,
+  type AttemptRow,
+} from "@/lib/baselineSession";
 
 export type {
   LearnerProfile,
   StoredSubmission,
   SubmissionSummary,
-};
-
-type LearnerRow = {
-  phone: string;
-  name: string;
-  class_name: string;
-  school: string;
-  parent_name: string;
-  profile_complete: boolean | number | string;
-  pin_hash?: string | null;
 };
 
 type SubmissionRow = {
@@ -34,7 +30,24 @@ type SubmissionRow = {
   answered_count: number;
   total: number;
   created_at: string | Date;
+  attempt_id?: string | null;
+  student_json?: string | null;
 };
+
+function newSubmissionId(): string {
+  return randomBytes(24).toString("hex");
+}
+
+function attemptToProfile(attempt: AttemptRow): LearnerProfile {
+  return {
+    phone: attempt.phone,
+    name: attempt.name,
+    className: attempt.class_name,
+    school: attempt.school,
+    parentName: attempt.parent_name,
+    profileComplete: true,
+  };
+}
 
 export function normalizePhone(input: string): string | null {
   const digits = input.replace(/\D/g, "");
@@ -143,45 +156,16 @@ export function clampAnswerText(value: string): string {
   return value.slice(0, MAX_ANSWER_CHARS);
 }
 
-function isCompleteFlag(value: LearnerRow["profile_complete"]): boolean {
-  return value === true || value === 1 || value === "t" || value === "true";
-}
-
-function mapLearner(row: LearnerRow): LearnerProfile {
-  const name = row.name?.trim() ?? "";
-  const className = row.class_name?.trim() ?? "";
-  const school = row.school?.trim() ?? "";
-  const parentName = row.parent_name?.trim() ?? "";
-  const flagged = isCompleteFlag(row.profile_complete);
-  const filled = Boolean(name && className && school && parentName);
-  return {
-    phone: row.phone,
-    name,
-    className,
-    school,
-    parentName,
-    profileComplete: flagged && filled,
-  };
-}
-
-export async function lookupPhone(phone: string): Promise<{ exists: boolean }> {
-  const rows = await sql<{ phone: string }>(
-    "select phone from baseline_learners where phone = $1",
-    [phone],
-  );
-  return { exists: Boolean(rows[0]) };
-}
-
-const MAX_NEW_LEARNERS_PER_HOUR = 15;
+const MAX_ATTEMPTS_PER_HOUR = 30;
 const MAX_SUBMISSIONS_GLOBAL_PER_HOUR = 80;
 
-export async function assertSignupCapacity(): Promise<void> {
+export async function assertAttemptCapacity(): Promise<void> {
   const rows = await sql<{ count: string | number }>(
-    `select count(*)::int as count from baseline_learners
+    `select count(*)::int as count from baseline_attempts
      where created_at > now() - interval '1 hour'`,
   );
-  if (Number(rows[0]?.count ?? 0) >= MAX_NEW_LEARNERS_PER_HOUR) {
-    throw new Error("Signup is busy right now. Please try again later.");
+  if (Number(rows[0]?.count ?? 0) >= MAX_ATTEMPTS_PER_HOUR) {
+    throw new Error("Too many exams starting right now. Please try again later.");
   }
 }
 
@@ -195,76 +179,97 @@ export async function assertSubmissionCapacity(): Promise<void> {
   }
 }
 
-/** Continue with mobile number, then fill student name/details and take the exam. */
-export async function loginOrRegisterByPhone(
-  phone: string,
-): Promise<LearnerProfile> {
-  const existing = await getProfile(phone);
-  if (existing) {
-    await sql(
-      `update baseline_learners set updated_at = now() where phone = $1`,
-      [phone],
-    );
-    return existing;
-  }
-  await assertSignupCapacity();
-  await sql(
-    `insert into baseline_learners (phone, updated_at)
-     values ($1, now())
-     on conflict (phone) do nothing`,
-    [phone],
-  );
-  const profile = await getProfile(phone);
-  if (!profile) throw new Error("Could not continue with this mobile number.");
-  return profile;
-}
-
-export async function saveProfile(input: {
+/**
+ * Start a fresh exam sitting from the details the student just wrote.
+ * Never opens an existing learner account by phone number alone.
+ */
+export async function beginExamAttempt(input: {
   phone: string;
   name: string;
   className: string;
   school: string;
   parentName: string;
-}): Promise<LearnerProfile> {
+}): Promise<{ profile: LearnerProfile; sessionToken: string }> {
+  await assertAttemptCapacity();
+  const attemptId = newAttemptId();
   await sql(
-    `insert into baseline_learners (phone, name, class_name, school, parent_name, profile_complete, updated_at)
+    `insert into baseline_attempts
+      (id, name, class_name, school, phone, parent_name)
+     values ($1, $2, $3, $4, $5, $6)`,
+    [
+      attemptId,
+      input.name,
+      input.className,
+      input.school,
+      input.phone,
+      input.parentName,
+    ],
+  );
+
+  // Learner row is only a FK anchor for submissions — never used for phone login.
+  await sql(
+    `insert into baseline_learners
+      (phone, name, class_name, school, parent_name, profile_complete, updated_at)
      values ($1, $2, $3, $4, $5, true, now())
-     on conflict (phone) do update set
-       name = excluded.name,
-       class_name = excluded.class_name,
-       school = excluded.school,
-       parent_name = excluded.parent_name,
-       profile_complete = true,
-       updated_at = now()`,
-    [input.phone, input.name, input.className, input.school, input.parentName],
+     on conflict (phone) do update set updated_at = now()`,
+    [
+      input.phone,
+      input.name,
+      input.className,
+      input.school,
+      input.parentName,
+    ],
   );
-  const rows = await sql<LearnerRow>(
-    "select phone, name, class_name, school, parent_name, profile_complete from baseline_learners where phone = $1",
-    [input.phone],
-  );
-  return mapLearner(rows[0]!);
+
+  const sessionToken = await createAttemptSession(attemptId);
+  return {
+    profile: {
+      phone: input.phone,
+      name: input.name,
+      className: input.className,
+      school: input.school,
+      parentName: input.parentName,
+      profileComplete: true,
+    },
+    sessionToken,
+  };
 }
 
-export async function getProfile(
-  phone: string,
-): Promise<LearnerProfile | null> {
-  const rows = await sql<LearnerRow>(
-    "select phone, name, class_name, school, parent_name, profile_complete from baseline_learners where phone = $1",
-    [phone],
+export async function updateAttemptDetails(
+  attemptId: string,
+  input: {
+    name: string;
+    className: string;
+    school: string;
+    parentName: string;
+  },
+): Promise<LearnerProfile> {
+  const rows = await sql<AttemptRow>(
+    `update baseline_attempts
+     set name = $2, class_name = $3, school = $4, parent_name = $5
+     where id = $1
+     returning id, name, class_name, school, phone, parent_name`,
+    [attemptId, input.name, input.className, input.school, input.parentName],
   );
-  return rows[0] ? mapLearner(rows[0]) : null;
+  const attempt = rows[0];
+  if (!attempt) throw new Error("Exam sitting not found. Start again.");
+  return attemptToProfile(attempt);
 }
 
-export async function listSubmissions(
-  phone: string,
+export function profileFromAttempt(attempt: AttemptRow): LearnerProfile {
+  return attemptToProfile(attempt);
+}
+
+export async function listAttemptSubmissions(
+  attemptId: string,
 ): Promise<SubmissionSummary[]> {
   const rows = await sql<SubmissionRow>(
     `select id, phone, level, level_label, answers_json, answered_count, total, created_at
      from baseline_submissions
-     where phone = $1
+     where attempt_id = $1
      order by created_at desc
-     limit 50`,
-    [phone],
+     limit 20`,
+    [attemptId],
   );
   return rows.map((row) => ({
     id: row.id,
@@ -280,71 +285,89 @@ export async function listSubmissions(
 }
 
 export async function saveTestSubmission(input: {
-  phone: string;
+  attempt: AttemptRow;
   level: BaselineLevelId;
   answers: BaselineAnswer[];
   answeredCount: number;
   total: number;
 }): Promise<StoredSubmission> {
-  const profile = await getProfile(input.phone);
-  if (!profile || !profile.profileComplete) {
-    throw new Error("Complete your student details before taking a test.");
-  }
   const meta = getLevelMeta(input.level);
-  const id = createSubmissionId();
+  const id = newSubmissionId();
+  const student: BaselineStudent = {
+    name: input.attempt.name,
+    className: input.attempt.class_name,
+    school: input.attempt.school,
+    phone: input.attempt.phone,
+    parentName: input.attempt.parent_name,
+    level: input.level,
+  };
   await sql(
     `insert into baseline_submissions
-      (id, phone, level, level_label, answers_json, answered_count, total)
-     values ($1, $2, $3, $4, $5, $6, $7)`,
+      (id, phone, level, level_label, answers_json, answered_count, total, attempt_id, student_json)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
     [
       id,
-      input.phone,
+      input.attempt.phone,
       input.level,
       meta.labelEn,
       JSON.stringify(input.answers),
       input.answeredCount,
       input.total,
+      input.attempt.id,
+      JSON.stringify(student),
     ],
   );
   return {
     id,
-    phone: input.phone,
+    phone: input.attempt.phone,
     level: input.level,
     levelLabel: meta.labelEn,
     answeredCount: input.answeredCount,
     total: input.total,
     createdAt: new Date().toISOString(),
-    student: {
-      name: profile.name,
-      className: profile.className,
-      school: profile.school,
-      phone: profile.phone,
-      parentName: profile.parentName,
-      level: input.level,
-    },
+    student,
     answers: input.answers,
   };
 }
 
-export async function getSubmissionForPhone(
+/** Capability-URL load: unguessable id only; no phone login. */
+export async function getSubmissionById(
   id: string,
-  phone: string,
 ): Promise<StoredSubmission | null> {
+  if (!/^[a-f0-9]{32,64}$/i.test(id) && !/^[0-9a-f-]{36}$/i.test(id)) {
+    return null;
+  }
   const rows = await sql<SubmissionRow>(
-    `select id, phone, level, level_label, answers_json, answered_count, total, created_at
+    `select id, phone, level, level_label, answers_json, answered_count, total, created_at, student_json
      from baseline_submissions
-     where id = $1 and phone = $2`,
-    [id, phone],
+     where id = $1`,
+    [id],
   );
   const row = rows[0];
   if (!row) return null;
-  const profile = await getProfile(phone);
-  if (!profile) return null;
   let answers: BaselineAnswer[] = [];
   try {
     answers = JSON.parse(row.answers_json) as BaselineAnswer[];
   } catch {
     answers = [];
+  }
+  let student: BaselineStudent | null = null;
+  if (row.student_json) {
+    try {
+      student = JSON.parse(row.student_json) as BaselineStudent;
+    } catch {
+      student = null;
+    }
+  }
+  if (!student) {
+    student = {
+      name: "",
+      className: "",
+      school: "",
+      phone: row.phone,
+      parentName: "",
+      level: row.level as BaselineLevelId,
+    };
   }
   return {
     id: row.id,
@@ -357,14 +380,7 @@ export async function getSubmissionForPhone(
       typeof row.created_at === "string"
         ? row.created_at
         : row.created_at.toISOString(),
-    student: {
-      name: profile.name,
-      className: profile.className,
-      school: profile.school,
-      phone: profile.phone,
-      parentName: profile.parentName,
-      level: row.level as BaselineLevelId,
-    },
+    student,
     answers,
   };
 }

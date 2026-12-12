@@ -6,19 +6,19 @@ import {
   saveTestSubmission,
 } from "@/lib/baselineApi";
 import { sql } from "@/lib/db";
-import { getSessionPhone, unauthorized } from "@/lib/baselineSession";
+import { getSessionAttempt, unauthorized } from "@/lib/baselineSession";
 import type { BaselineAnswer, BaselineLevelId } from "@/lib/baselineTest";
 import { getQuestions } from "@/lib/baselineTest";
 
 const LEVELS = new Set(["beginner", "elementary", "standard"]);
-const MAX_SUBMISSIONS_PER_HOUR = 20;
+const MAX_SUBMISSIONS_PER_ATTEMPT_HOUR = 10;
 
 export async function POST(request: Request) {
   const blocked = assertSameOriginWrite(request);
   if (blocked) return blocked;
 
-  const phone = await getSessionPhone(request);
-  if (!phone) return unauthorized();
+  const attempt = await getSessionAttempt(request);
+  if (!attempt) return unauthorized();
 
   try {
     await assertSubmissionCapacity();
@@ -32,11 +32,10 @@ export async function POST(request: Request) {
 
   const recent = await sql<{ count: string | number }>(
     `select count(*)::int as count from baseline_submissions
-     where phone = $1 and created_at > now() - interval '1 hour'`,
-    [phone],
+     where attempt_id = $1 and created_at > now() - interval '1 hour'`,
+    [attempt.id],
   );
-  const recentCount = Number(recent[0]?.count ?? 0);
-  if (recentCount >= MAX_SUBMISSIONS_PER_HOUR) {
+  if (Number(recent[0]?.count ?? 0) >= MAX_SUBMISSIONS_PER_ATTEMPT_HOUR) {
     return Response.json(
       { error: "Too many submissions. Try again later." },
       { status: 429 },
@@ -87,7 +86,7 @@ export async function POST(request: Request) {
 
   try {
     const submission = await saveTestSubmission({
-      phone,
+      attempt,
       level,
       answers: normalized,
       answeredCount,
@@ -95,9 +94,7 @@ export async function POST(request: Request) {
     });
     return Response.json({ submission });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Could not save the test.";
     console.error("baseline submit failed", error);
-    return Response.json({ error: message }, { status: 500 });
+    return Response.json({ error: "Could not save the test." }, { status: 500 });
   }
 }

@@ -24,13 +24,13 @@ import {
   type SubmissionSummary,
 } from "@/lib/baselineTest";
 
-type Step = "login" | "details" | "hub" | "test";
+type Step = "details" | "hub" | "test";
 
 const PHONE_KEY = "gems-baseline-phone";
 
 export function BaselineTestFlow() {
   const router = useRouter();
-  const [step, setStep] = useState<Step>("login");
+  const [step, setStep] = useState<Step>("details");
   const [phone, setPhone] = useState("");
   const [profile, setProfile] = useState<LearnerProfile | null>(null);
   const [submissions, setSubmissions] = useState<SubmissionSummary[]>([]);
@@ -79,7 +79,7 @@ export function BaselineTestFlow() {
         setSchool(data.profile.school);
         setParentName(data.profile.parentName);
         window.localStorage.setItem(PHONE_KEY, data.profile.phone);
-        setStep(data.profile.profileComplete ? "hub" : "details");
+        setStep("hub");
       } catch {
         window.localStorage.removeItem(PHONE_KEY);
       } finally {
@@ -88,72 +88,23 @@ export function BaselineTestFlow() {
     })();
   }, []);
 
-  async function applyAuthedProfile(next: LearnerProfile) {
-    window.localStorage.setItem(PHONE_KEY, next.phone);
-    setPhone(next.phone);
-    setProfile(next);
-    setName(next.name);
-    setClassName(next.className);
-    setSchool(next.school);
-    setParentName(next.parentName);
-    if (next.profileComplete) {
-      const full = await fetch("/api/baseline/profile", {
-        credentials: "same-origin",
-      });
-      if (full.ok) {
-        const body = (await full.json()) as {
-          submissions: SubmissionSummary[];
-        };
-        setSubmissions(body.submissions);
-      }
-      setStep("hub");
-    } else {
-      setStep("details");
-    }
-  }
-
-  async function onLookupPhone(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError("");
-    setBusy(true);
-    try {
-      const res = await fetch("/api/baseline/login", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone }),
-      });
-      const data = (await res.json()) as {
-        error?: string;
-        profile?: LearnerProfile;
-      };
-      if (!res.ok || !data.profile) {
-        setError(data.error || "Could not continue.");
-        return;
-      }
-      await applyAuthedProfile(data.profile);
-    } catch {
-      setError("Network error. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function onSaveDetails(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
     setBusy(true);
     try {
-      const res = await fetch("/api/baseline/profile", {
+      // New sitting: details create an exam attempt (not phone-number login).
+      // If a sitting already exists, update its details only.
+      const endpoint = profile ? "/api/baseline/profile" : "/api/baseline/login";
+      const res = await fetch(endpoint, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name,
-          className,
-          school,
-          parentName,
-        }),
+        body: JSON.stringify(
+          profile
+            ? { name, className, school, parentName }
+            : { phone, name, className, school, parentName },
+        ),
       });
       const data = (await res.json()) as {
         error?: string;
@@ -163,11 +114,9 @@ export function BaselineTestFlow() {
         setError(data.error || "Could not save details.");
         return;
       }
-      if (!data.profile.profileComplete) {
-        setError("Please fill every student detail field.");
-        return;
-      }
       setProfile(data.profile);
+      setPhone(data.profile.phone);
+      window.localStorage.setItem(PHONE_KEY, data.profile.phone);
       const full = await fetch("/api/baseline/profile", {
         credentials: "same-origin",
       });
@@ -265,7 +214,7 @@ export function BaselineTestFlow() {
     setParentName("");
     setLevel("");
     setAnswers({});
-    setStep("login");
+    setStep("details");
   }
 
   if (booting) {
@@ -273,50 +222,6 @@ export function BaselineTestFlow() {
       <p className="mt-8 text-[#4a6a8a]" role="status">
         Loading… · లోడ్ అవుతోంది…
       </p>
-    );
-  }
-
-  if (step === "login") {
-    return (
-      <form
-        className="anim-enter mt-8 space-y-4"
-        onSubmit={onLookupPhone}
-        noValidate
-      >
-        <div className="rounded-2xl border border-[#e0c878]/70 bg-[#fffdf6] p-5 shadow-sm sm:p-6">
-          <p className="font-display text-xs font-bold uppercase tracking-[0.2em] text-[#8f6a1c]">
-            Login · లాగిన్
-          </p>
-          <h2 className="font-display mt-1 text-xl font-bold text-[#0d355f]">
-            Mobile number
-          </h2>
-          <p className="font-telugu text-sm text-[#4a6a8a]">మొబైల్ నంబర్</p>
-          <p className="mt-2 text-sm text-[#3a5a7a]">
-            Enter your mobile number, write your name and details, then take
-            the baseline exam.
-          </p>
-          <Field
-            labelEn="Mobile number"
-            labelTe="మొబైల్ నంబర్"
-            value={phone}
-            onChange={setPhone}
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            placeholder="10-digit mobile number"
-            required
-            className="mt-4"
-          />
-          {error ? <ErrorBox message={error} /> : null}
-          <button
-            type="submit"
-            disabled={busy}
-            className="mt-6 w-full rounded-full bg-[#1a4f8a] px-6 py-3 font-display text-base font-extrabold tracking-wide text-white shadow-md disabled:opacity-70 sm:w-auto"
-          >
-            {busy ? "Please wait… · వేచి ఉండండి…" : "Continue · కొనసాగించండి"}
-          </button>
-        </div>
-      </form>
     );
   }
 
@@ -337,7 +242,9 @@ export function BaselineTestFlow() {
                 Student details
               </h2>
               <p className="font-telugu text-sm text-[#4a6a8a]">విద్యార్థి వివరాలు</p>
-              <p className="mt-2 text-sm text-[#3a5a7a]">Mobile · {phone}</p>
+              <p className="mt-2 text-sm text-[#3a5a7a]">
+                Write your name and details, then take the baseline exam.
+              </p>
             </div>
           </div>
 
@@ -366,6 +273,17 @@ export function BaselineTestFlow() {
               required
             />
             <Field
+              labelEn="Mobile number"
+              labelTe="మొబైల్ నంబర్"
+              value={phone}
+              onChange={setPhone}
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="10-digit mobile number"
+              required
+            />
+            <Field
               labelEn="Father / Mother Name"
               labelTe="తండ్రి / తల్లి పేరు"
               value={parentName}
@@ -385,15 +303,17 @@ export function BaselineTestFlow() {
             >
               {busy
                 ? "Saving… · సేవ్ అవుతోంది…"
-                : "Save details · వివరాలు సేవ్ చేయండి"}
+                : "Continue to exam · పరీక్షకు వెళ్లండి"}
             </button>
-            <button
-              type="button"
-              onClick={logout}
-              className="rounded-full border border-[#1a4f8a]/30 bg-white px-5 py-3 text-sm font-semibold text-[#1a4f8a]"
-            >
-              Use another number
-            </button>
+            {profile ? (
+              <button
+                type="button"
+                onClick={logout}
+                className="rounded-full border border-[#1a4f8a]/30 bg-white px-5 py-3 text-sm font-semibold text-[#1a4f8a]"
+              >
+                Start over
+              </button>
+            ) : null}
           </div>
         </div>
       </form>
